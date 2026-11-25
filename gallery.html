@@ -1,0 +1,2447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>400Wall — Interactive 3D Digital Gallery & Real-Time Bidding</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg-dark: #050814;
+  --panel-bg: rgba(14, 18, 32, 0.88);
+  --panel-border: rgba(201, 162, 74, 0.3);
+  --gold: #e5be5e;
+  --gold-glow: rgba(229, 190, 94, 0.4);
+  --accent: #7a3cff;
+  --accent-glow: rgba(122, 60, 255, 0.45);
+  --cyan: #00f0ff;
+  --text-main: #f4f6fc;
+  --text-muted: #9aa1bc;
+  --danger: #ff4d6d;
+  --success: #10b981;
+  box-sizing: border-box;
+}
+* { box-sizing: inherit; margin: 0; padding: 0; }
+html, body {
+  height: 100%;
+  margin: 0;
+  background: var(--bg-dark);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+  touch-action: none;
+  color: var(--text-main);
+  user-select: none;
+}
+canvas { display: block; width: 100%; height: 100%; }
+
+/* HUD Crosshair & Pointer Tip */
+#cross {
+  position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px;
+  border-radius: 50%; background: #fff; box-shadow: 0 0 8px rgba(255,255,255,0.9), 0 0 0 1px rgba(0,0,0,0.5);
+  pointer-events: none; z-index: 15;
+}
+#tip {
+  position: fixed; left: 50%; top: calc(50% + 24px); transform: translateX(-50%);
+  font-size: 13px; font-weight: 500; color: #fff; background: rgba(14, 18, 30, 0.92);
+  border: 1px solid var(--panel-border); padding: 6px 14px; border-radius: 8px;
+  display: none; pointer-events: none; white-space: nowrap; z-index: 15;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.6); backdrop-filter: blur(8px);
+}
+
+/* Splash Welcome Screen */
+#start {
+  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at center, rgba(16, 22, 42, 0.92) 0%, rgba(5, 8, 20, 0.98) 100%);
+  color: #fff; text-align: center; padding: 24px; z-index: 100; backdrop-filter: blur(12px);
+}
+#start .welcome-card {
+  max-width: 480px; background: rgba(18, 24, 42, 0.92);
+  border: 1px solid rgba(229, 190, 94, 0.35); padding: 36px 32px; border-radius: 16px;
+  box-shadow: 0 16px 50px rgba(0,0,0,0.7), 0 0 40px rgba(122, 60, 255, 0.15);
+}
+#start h1 {
+  font-size: 34px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 8px;
+  background: linear-gradient(135deg, #fff 40%, var(--gold) 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+#start p { margin: 10px 0; line-height: 1.55; color: var(--text-muted); font-size: 14px; }
+.start-features {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 20px 0; text-align: left;
+}
+.feat-box {
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+  padding: 10px 12px; border-radius: 8px; font-size: 12px;
+}
+.feat-box b { display: block; color: var(--gold); font-size: 13px; margin-bottom: 2px; }
+#go {
+  margin-top: 14px; width: 100%; background: linear-gradient(135deg, var(--accent) 0%, #5821c9 100%);
+  color: #fff; border: 0; border-radius: 8px; padding: 14px 32px; font-weight: 700; font-size: 15px;
+  box-shadow: 0 6px 20px var(--accent-glow); transition: all 0.2s ease; cursor: pointer;
+}
+#go:hover { transform: translateY(-2px); box-shadow: 0 8px 26px rgba(122, 60, 255, 0.6); }
+
+/* Top Room Bar (Hidden on main screen) */
+#room-bar {
+  display: none !important;
+  position: fixed; top: 12px; left: 12px; right: 12px;
+  align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--panel-bg); backdrop-filter: blur(14px);
+  border: 1px solid var(--panel-border); padding: 8px 16px; border-radius: 12px; z-index: 30;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+}
+.room-title {
+  display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 700;
+  white-space: nowrap;
+}
+.brand-mark {
+  background: linear-gradient(135deg, var(--accent), var(--gold));
+  color: #fff; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.5px;
+}
+.room-badge {
+  background: rgba(229, 190, 94, 0.15); border: 1px solid rgba(229, 190, 94, 0.4);
+  color: var(--gold); padding: 3px 10px; border-radius: 6px; font-size: 12px; font-weight: 600;
+}
+.room-filters { display: flex; align-items: center; gap: 6px; overflow-x: auto; }
+.filter-btn {
+  background: rgba(255,255,255,0.06); color: var(--text-muted); border: 1px solid transparent;
+  padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; transition: all 0.15s ease;
+  white-space: nowrap; cursor: pointer;
+}
+.filter-btn:hover { background: rgba(255,255,255,0.12); color: #fff; }
+.filter-btn.active {
+  background: var(--accent); color: #fff; border-color: rgba(255,255,255,0.25);
+  box-shadow: 0 2px 10px var(--accent-glow);
+}
+
+/* Space Search Box */
+.search-box {
+  display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.3);
+  border: 1px solid rgba(255,255,255,0.12); padding: 3px 8px; border-radius: 8px;
+}
+.search-box input {
+  background: none; border: 0; outline: 0; color: #fff; font-family: inherit; font-size: 12px;
+  width: 75px; text-align: center;
+}
+.search-box button {
+  background: rgba(229, 190, 94, 0.2); color: var(--gold); border: 1px solid rgba(229, 190, 94, 0.4);
+  padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; cursor: pointer;
+}
+
+/* Action & Auth Controls */
+.room-actions { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.action-btn {
+  background: rgba(255,255,255,0.08); color: var(--text-main); border: 1px solid rgba(255,255,255,0.14);
+  padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; display: flex;
+  align-items: center; gap: 6px; transition: all 0.15s ease; cursor: pointer;
+}
+.action-btn:hover { background: rgba(255,255,255,0.16); border-color: rgba(255,255,255,0.3); }
+.action-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.auth-btn {
+  background: rgba(229, 190, 94, 0.045);
+  color: var(--gold); border: 1px solid rgba(229, 190, 94, 0.42); padding: 8px 15px; border-radius: 8px; font-size: 12px;
+  font-weight: 700; display: flex; align-items: center; cursor: pointer;
+  box-shadow: 0 0 0 3px rgba(229, 190, 94, 0.045);
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+.auth-btn:hover, .auth-btn:active { background:rgba(229,190,94,.1); border-color:rgba(229,190,94,.72); color:#f5d989; }
+.auth-btn:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+
+.user-pill {
+  display: none; align-items: center; gap: 8px; background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(229, 190, 94, 0.4); padding: 3px 10px 3px 4px; border-radius: 20px;
+  cursor: pointer; transition: background 0.15s ease;
+}
+.user-pill:hover { background: rgba(255,255,255,0.14); }
+.user-avatar-sm { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 1px solid var(--gold); }
+.user-name-sm { font-size: 12px; font-weight: 700; color: #fff; max-width: 100px; overflow: hidden; text-overflow: ellipsis; }
+
+/* Minimal Top-Right Navigation Pill */
+#quick-nav-pill {
+  position: fixed; top: 14px; right: 14px;
+  display: flex; align-items: center; gap: 8px; z-index: 50;
+  backdrop-filter: blur(14px); background: rgba(14, 18, 30, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.12); padding: 5px 12px;
+  border-radius: 24px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+}
+
+/* Available & Occupied Space Cards Dock (Hidden on main screen) */
+#cards-dock {
+  display: none !important;
+  position: fixed; bottom: 12px; left: 12px; right: 12px;
+  flex-direction: column; gap: 8px; z-index: 25; transition: transform 0.3s ease;
+}
+#cards-dock.minimized .cards-scroll { display: none; }
+.dock-header {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--panel-bg); backdrop-filter: blur(14px);
+  border: 1px solid var(--panel-border); padding: 8px 16px; border-radius: 10px; font-size: 12.5px;
+}
+.dock-title { display: flex; align-items: center; gap: 10px; font-weight: 700; color: #fff; }
+.dock-tabs { display: flex; align-items: center; gap: 6px; margin-left: 14px; }
+.dock-tab {
+  background: rgba(255,255,255,0.06); border: 0; color: var(--text-muted); font-size: 11px;
+  padding: 3px 8px; border-radius: 4px; font-weight: 600; cursor: pointer;
+}
+.dock-tab.active { background: var(--accent); color: #fff; }
+.dock-sort {
+  background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); color: #fff;
+  font-size: 11px; border-radius: 4px; padding: 3px 6px; outline: none; margin-left: 10px;
+}
+.toggle-btn {
+  background: none; border: 0; color: var(--text-muted); font-size: 12px;
+  display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 6px; cursor: pointer;
+}
+.toggle-btn:hover { color: #fff; background: rgba(255,255,255,0.1); }
+
+.cards-scroll {
+  display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; scroll-behavior: smooth;
+  mask-image: linear-gradient(to right, black 95%, transparent 100%);
+}
+.space-card {
+  flex: 0 0 200px; background: rgba(16, 21, 38, 0.92); backdrop-filter: blur(12px);
+  border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 10px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.45); cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.space-card:hover {
+  transform: translateY(-3px); border-color: var(--gold);
+  box-shadow: 0 8px 25px rgba(229, 190, 94, 0.35);
+}
+.card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.space-num { font-weight: 800; font-size: 13.5px; color: #fff; }
+.status-pill {
+  font-size: 9.5px; padding: 2px 6px; border-radius: 4px; font-weight: 700; text-transform: uppercase;
+}
+.status-pill.avail { background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
+.status-pill.occ { background: rgba(122, 60, 255, 0.25); color: #c4b5fd; border: 1px solid rgba(122, 60, 255, 0.4); }
+.card-wall { font-size: 11px; color: var(--text-muted); margin-bottom: 6px; }
+.card-thumb {
+  width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 6px;
+  background: #111524; display: block; margin-bottom: 6px; border: 1px solid rgba(255,255,255,0.06);
+}
+.card-bot {
+  display: flex; align-items: center; justify-content: space-between;
+  border-top: 1px solid rgba(255,255,255,0.08); padding-top: 6px;
+}
+.card-price { font-size: 13px; font-weight: 800; color: var(--gold); font-family: 'JetBrains Mono', monospace; }
+.view-btn {
+  background: var(--accent); color: #fff; border: 0; border-radius: 4px; padding: 4px 8px;
+  font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.view-btn:hover { filter: brightness(1.15); }
+
+/* Right Space Details Panel */
+#panel {
+  position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
+  width: min(340px, calc(100% - 32px)); background: rgba(14, 18, 32, 0.94); color: var(--text-main);
+  border: 1px solid var(--panel-border); border-radius: 14px; box-shadow: 0 16px 50px rgba(0,0,0,0.7);
+  display: none; overflow: hidden; z-index: 40; backdrop-filter: blur(18px);
+  animation: slideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+#panel-header {
+  position: relative; width: 100%; aspect-ratio: 4/3; background: #0c0f1c; overflow: hidden;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+#pimg { width: 100%; height: 100%; object-fit: cover; display: block; }
+#panel-placeholder {
+  width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 8px; color: var(--text-muted); background: radial-gradient(circle, #1a2038 0%, #0c0f1c 100%);
+}
+#x {
+  position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.6); color: #fff;
+  border: 1px solid rgba(255,255,255,0.2); border-radius: 50%; width: 30px; height: 30px;
+  display: flex; align-items: center; justify-content: center; font-size: 16px; cursor: pointer;
+  z-index: 2; transition: background 0.15s ease;
+}
+#x:hover { background: rgba(255,255,255,0.2); }
+
+#pb { padding: 16px 18px 18px; }
+.panel-tags { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.panel-title { font-size: 19px; font-weight: 800; color: #fff; }
+.panel-wall { font-size: 12px; color: var(--text-muted); margin-bottom: 12px; }
+
+.meta-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 16px;
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+  padding: 10px 12px; border-radius: 8px;
+}
+.meta-item { display: flex; flex-direction: column; gap: 2px; }
+.meta-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); }
+.meta-val { font-size: 13.5px; font-weight: 700; color: #fff; }
+.meta-val.gold { color: var(--gold); font-family: 'JetBrains Mono', monospace; font-size: 15px; }
+
+.panel-btns { display: flex; flex-direction: column; gap: 8px; }
+.btn-primary {
+  width: 100%; background: linear-gradient(135deg, var(--accent) 0%, #5d25cf 100%);
+  color: #fff; border: 0; border-radius: 8px; padding: 11px; font-weight: 700; font-size: 13.5px;
+  box-shadow: 0 4px 16px var(--accent-glow); transition: all 0.15s ease; cursor: pointer;
+}
+.btn-primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
+.btn-gold {
+  background: linear-gradient(135deg, var(--gold) 0%, #ba8921 100%);
+  color: #0b0f19; box-shadow: 0 4px 16px rgba(229, 190, 94, 0.4);
+}
+.btn-secondary {
+  width: 100%; background: rgba(255,255,255,0.06); color: #fff; border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 8px; padding: 9px; font-weight: 600; font-size: 12.5px; cursor: pointer;
+  transition: all 0.15s ease;
+}
+.btn-secondary:hover { background: rgba(255,255,255,0.12); }
+#owner-art-controls .btn-secondary { flex: 1; width: auto; }
+
+/* Modal Overlays (Universal Dark Glassmorphism) */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(3, 5, 12, 0.82); backdrop-filter: blur(10px);
+  display: none; align-items: center; justify-content: center; z-index: 200; padding: 20px;
+}
+.modal-overlay.open { display: flex; }
+.modal-box {
+  background: rgba(14, 18, 34, 0.96); border: 1px solid var(--panel-border);
+  border-radius: 16px; padding: 26px; width: min(520px, 100%); max-height: 90vh;
+  overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.8), 0 0 40px rgba(229, 190, 94, 0.12);
+  position: relative; animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes popIn { from { transform: scale(0.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+.modal-close {
+  position: absolute; top: 16px; right: 16px; background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.12); border-radius: 50%; width: 32px; height: 32px;
+  color: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px;
+  cursor: pointer; transition: background 0.15s ease;
+}
+.modal-close:hover { background: rgba(255,255,255,0.15); }
+.modal-header { margin-bottom: 20px; }
+.modal-title { font-size: 22px; font-weight: 800; color: #fff; margin-bottom: 4px; }
+.modal-subtitle { font-size: 13px; color: var(--text-muted); }
+
+/* Form Elements */
+.form-group { margin-bottom: 16px; text-align: left; }
+.form-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
+.form-input {
+  width: 100%; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.14);
+  color: #fff; font-family: inherit; font-size: 14px; padding: 11px 14px; border-radius: 8px;
+  outline: none; transition: border-color 0.15s ease;
+}
+.form-input:focus { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(229, 190, 94, 0.25); }
+.form-input.currency { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; color: var(--gold); }
+
+/* Warning Box for Takeover (Specified in section 5 & 14) */
+.takeover-warning {
+  background: rgba(255, 77, 109, 0.12); border: 1px solid rgba(255, 77, 109, 0.35);
+  padding: 12px 14px; border-radius: 8px; font-size: 12.5px; line-height: 1.5; color: #ffb3c1;
+  margin-bottom: 18px; display: flex; gap: 10px; align-items: flex-start;
+}
+.takeover-warning i { font-style: normal; font-size: 18px; line-height: 1; }
+
+.claim-info {
+  background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35);
+  padding: 12px 14px; border-radius: 8px; font-size: 12.5px; line-height: 1.5; color: #a7f3d0;
+  margin-bottom: 18px;
+}
+
+/* Image Upload Dropzone & Frame Preview */
+.upload-dropzone {
+  border: 2px dashed rgba(229, 190, 94, 0.4); border-radius: 10px; padding: 18px;
+  text-align: center; background: rgba(255,255,255,0.02); cursor: pointer;
+  transition: all 0.18s ease; margin-bottom: 14px;
+}
+.upload-dropzone:hover { border-color: var(--gold); background: rgba(229, 190, 94, 0.05); }
+.preview-box {
+  width: 100%; aspect-ratio: 4/3; border-radius: 8px; overflow: hidden;
+  background: #000; margin-top: 10px; display: none; position: relative;
+  border: 1px solid rgba(255,255,255,0.15);
+}
+.preview-box img { width: 100%; height: 100%; object-fit: cover; }
+.fit-badge {
+  position: absolute; bottom: 8px; right: 8px; background: rgba(0,0,0,0.7);
+  padding: 3px 8px; border-radius: 4px; font-size: 11px; color: var(--gold);
+}
+
+/* History List (No past images, permanent records) */
+.history-list {
+  display: flex; flex-direction: column; gap: 10px; max-height: 380px; overflow-y: auto;
+  padding-right: 4px;
+}
+.history-item {
+  display: flex; align-items: center; justify-content: space-between;
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+  padding: 12px 14px; border-radius: 8px;
+}
+.history-owner { display: flex; align-items: center; gap: 10px; }
+.history-num {
+  font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text-muted);
+  width: 24px;
+}
+.history-details b { display: block; font-size: 13.5px; color: #fff; }
+.history-details span { font-size: 11.5px; color: var(--text-muted); }
+.history-price {
+  font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700; color: var(--gold);
+  text-align: right;
+}
+
+/* Authentication modal */
+#auth-modal .modal-box {
+  width: min(460px, 100%); padding: 34px;
+  background: linear-gradient(155deg, rgba(20, 25, 43, 0.99), rgba(11, 15, 29, 0.99));
+  border: 1px solid rgba(229, 190, 94, 0.24);
+  box-shadow: 0 28px 80px rgba(0,0,0,0.72), 0 0 48px rgba(122, 60, 255, 0.1);
+}
+#auth-modal .modal-header { margin: 0 0 24px; padding-right: 26px; }
+#auth-modal .modal-title { font-size: 25px; letter-spacing: -0.035em; margin-bottom: 7px; }
+#auth-modal .modal-subtitle { line-height: 1.55; max-width: 340px; }
+.auth-hero { display:flex; align-items:center; min-height:116px; margin:-4px 0 17px; }
+.auth-hero .modal-header { width:70%; min-width:0; margin:0; padding-right:0; }
+.auth-hero .modal-subtitle { max-width:235px; }
+.auth-eyebrow { display: flex; align-items: center; gap: 9px; margin-bottom: 20px; color: var(--gold); font-size: 10px; font-weight: 800; letter-spacing: 0.15em; }
+.auth-eyebrow-mark { display: grid; place-items: center; width: 27px; height: 27px; border: 1px solid rgba(229,190,94,.45); border-radius: 8px; background: rgba(229,190,94,.1); font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: -0.08em; }
+.auth-tabs { display: flex; gap: 4px; margin-bottom: 20px; padding: 4px; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; background: rgba(0,0,0,0.2); }
+.auth-tab {
+  flex: 1; background: transparent; border: 0; color: var(--text-muted); font-size: 12.5px; font-weight: 700;
+  padding: 9px 12px; border-radius: 7px; cursor: pointer; transition: color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.auth-tab.active { background: rgba(255,255,255,0.1); color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+
+.google-btn {
+  width: 100%; background: #fff; color: #202124; border: 1px solid rgba(255,255,255,.7); border-radius: 9px;
+  padding: 12px; font-weight: 700; font-size: 13px; display: flex; align-items: center;
+  justify-content: center; gap: 10px; cursor: pointer; margin-bottom: 17px;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.16); transition: background 0.15s ease, transform .15s ease;
+}
+.google-btn:hover { background: #f7f7f7; transform: translateY(-1px); }
+.divider { display: flex; align-items: center; gap: 12px; margin: 18px 0; color: #7f879e; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: rgba(255,255,255,0.1); }
+#auth-modal .form-group { margin-bottom: 17px; }
+#auth-modal .form-label { color: #c0c5d5; font-size: 11px; letter-spacing: .015em; }
+#auth-modal .form-input { min-height: 46px; background: rgba(4,7,17,.54); border-color: rgba(255,255,255,.12); border-radius: 9px; padding: 12px 14px; }
+#auth-modal .form-input:focus { border-color: rgba(229,190,94,.65); box-shadow: 0 0 0 3px rgba(229,190,94,.12); }
+#auth-modal .btn-primary { min-height: 46px; margin-top: 3px; border-radius: 9px; font-size: 13px; letter-spacing: .01em; }
+.auth-field-heading { display:flex; align-items:center; justify-content:space-between; }
+.auth-link { border:0; background:none; color:var(--gold); font-family:inherit; font-size:11px; font-weight:600; cursor:pointer; padding:0 0 6px; }
+.auth-link:hover { color:#fff; text-decoration:underline; }
+.auth-footnote { margin-top: 18px; text-align:center; color:#777f96; font-size:10.5px; line-height:1.5; }
+@media (max-width: 520px) {
+  #auth-modal .modal-box { padding: 28px 22px; }
+  .auth-hero { min-height:100px; }
+  .auth-hero .modal-title { font-size:22px; }
+  .auth-hero .modal-subtitle { max-width:210px; }
+}
+
+/* Profile modal */
+#profile-modal .modal-box {
+  width: min(520px, 100%); padding: 30px;
+  background: linear-gradient(155deg, rgba(20, 25, 43, 0.99), rgba(11, 15, 29, 0.99));
+  border: 1px solid rgba(229, 190, 94, 0.24);
+  box-shadow: 0 28px 80px rgba(0,0,0,0.72), 0 0 48px rgba(122, 60, 255, 0.1);
+}
+.profile-header { display:flex; align-items:center; gap:16px; padding:2px 34px 21px 0; margin-bottom:18px; border-bottom:1px solid rgba(255,255,255,.08); }
+.profile-avatar { flex:0 0 66px; width:66px; height:66px; border:2px solid rgba(229,190,94,.85); border-radius:50%; object-fit:cover; background:#171b2b; box-shadow:0 0 0 5px rgba(229,190,94,.08); }
+.profile-identity { min-width:0; }
+.profile-kicker { color:var(--gold); font-size:9px; font-weight:800; letter-spacing:.16em; margin-bottom:5px; }
+.profile-name { overflow:hidden; color:#fff; font-size:22px; font-weight:800; letter-spacing:-.03em; text-overflow:ellipsis; white-space:nowrap; margin-bottom:4px; }
+.profile-email { color:var(--text-muted); font-size:12px; overflow-wrap:anywhere; }
+.profile-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:22px; }
+.profile-stat { min-width:0; min-height:78px; padding:12px 14px; border-radius:10px; border:1px solid rgba(255,255,255,.08); background:rgba(255,255,255,.035); }
+.profile-stat .meta-label { display:block; margin-bottom:7px; color:#9098af; font-size:9px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
+.profile-stat .meta-val { display:block; color:#f4f6fc; font-size:14px; font-weight:700; line-height:1.35; overflow-wrap:anywhere; }
+.profile-stat .meta-val.gold { color:var(--gold); }
+.profile-section { margin-top:19px; }
+.profile-section-title { display:flex; align-items:center; gap:8px; margin-bottom:9px; color:#f0d58f; font-size:12px; font-weight:750; }
+.profile-section-title.muted { color:#b0b6c8; }
+.profile-space-list { display:flex; gap:7px; flex-wrap:wrap; min-height:30px; margin-bottom:16px; }
+.profile-empty { padding:9px 11px; border:1px dashed rgba(255,255,255,.1); border-radius:8px; color:#8189a0; font-size:11px; }
+#profile-modal .profile-signout { width:100%; min-height:42px; margin-top:5px; border-radius:9px; color:#ff8a9e; border-color:rgba(255,77,109,.28); background:rgba(255,77,109,.06); font-size:12px; font-weight:700; }
+#profile-modal .profile-signout:hover { border-color:rgba(255,77,109,.6); background:rgba(255,77,109,.12); }
+@media (max-width:520px) { #profile-modal .modal-box { padding:25px 21px; } .profile-stat { padding:11px; } }
+
+/* Dashboard Modal */
+.stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px; }
+.stat-card {
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+  padding: 14px 16px; border-radius: 10px;
+}
+.stat-label { font-size: 11.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+.stat-value { font-size: 22px; font-weight: 800; color: #fff; font-family: 'JetBrains Mono', monospace; }
+.stat-value.gold { color: var(--gold); }
+
+/* Notification Toast */
+#toast {
+  position: fixed; top: 76px; left: 50%; transform: translateX(-50%) translateY(-20px);
+  background: rgba(16, 22, 40, 0.95); border: 1px solid var(--panel-border);
+  color: #fff; padding: 10px 20px; border-radius: 10px; font-size: 13px; font-weight: 600;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.6); z-index: 300; opacity: 0; pointer-events: none;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+/* Flight HUD (Hidden for clean view) */
+#hud {
+  display: none !important;
+  position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%); font-size: 12px; color: var(--text-muted);
+  background: rgba(14, 18, 30, 0.85); border: 1px solid rgba(255,255,255,0.1);
+  backdrop-filter: blur(10px); padding: 6px 16px; border-radius: 20px;
+  z-index: 15; pointer-events: none; white-space: nowrap; box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+}
+
+#stick {
+  position: fixed; width: 90px; height: 90px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.6); background: rgba(20,24,40,0.3);
+  display: none; pointer-events: none; z-index: 25;
+}
+#stick i {
+  position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px;
+  border-radius: 50%; background: rgba(255,255,255,0.8);
+}
+
+@media (max-width: 768px) {
+  #room-bar { flex-wrap: wrap; padding: 8px 12px; }
+  .room-filters { order: 3; width: 100%; padding-top: 4px; }
+  .search-box { display: none; }
+  #cards-dock { bottom: 8px; left: 8px; right: 8px; }
+  #panel { width: calc(100% - 24px); left: 12px; right: 12px; bottom: 80px; }
+}
+</style>
+</head>
+<body>
+
+<div id="cross"></div>
+<div id="tip"></div>
+<div id="toast"></div>
+
+<!-- Floating Minimal Auth Pill (Replaces heavy top bar on main screen) -->
+<div id="quick-nav-pill">
+    <button class="auth-btn" id="minimal-login-btn">Sign In</button>
+  <div class="user-pill" id="minimal-user-pill">
+    <img id="minimal-user-avatar" class="user-avatar-sm" src="" alt="Avatar">
+    <span class="user-name-sm" id="minimal-user-name">Profile</span>
+  </div>
+</div>
+
+<!-- Top Room Bar -->
+<header id="room-bar">
+  <div class="room-title">
+    <span class="brand-mark">400WALL</span>
+    <span>Edition 001</span>
+    <span class="room-badge" id="avail-badge">Loading spaces...</span>
+  </div>
+
+  <div class="room-filters">
+    <button class="filter-btn active" data-wall="all">All Walls</button>
+    <button class="filter-btn" data-wall="Front wall">Front Wall</button>
+    <button class="filter-btn" data-wall="Left wall">Left Wall</button>
+    <button class="filter-btn" data-wall="Right wall">Right Wall</button>
+    <button class="filter-btn" data-wall="Back wall">Back Wall</button>
+  </div>
+
+  <div class="search-box">
+    <input type="number" id="space-search-input" min="1" max="400" placeholder="# Space">
+    <button id="space-search-btn">Jump</button>
+  </div>
+
+  <div class="room-actions">
+    <button class="action-btn" id="stats-btn" title="Gallery Statistics & Leaderboard"><span>📊</span> Dashboard</button>
+    <button class="action-btn" id="ov-btn" title="Toggle Aerial Overview (O)"><span>📷</span> Aerial View</button>
+    <button class="action-btn" id="lock-btn" title="Click canvas or press here to control camera with mouse"><span>🎮</span> Fly Mode</button>
+    <button class="auth-btn" id="login-nav-btn">Sign In</button>
+    <div class="user-pill" id="user-profile-pill">
+      <img id="user-avatar-img" class="user-avatar-sm" src="" alt="Avatar">
+      <span class="user-name-sm" id="user-display-name">Profile</span>
+    </div>
+  </div>
+</header>
+
+<!-- Bottom Space Cards Dock -->
+<section id="cards-dock">
+  <div class="dock-header">
+    <div class="dock-title">
+      <span>✦</span> Gallery Spaces <span id="dock-counter">(400)</span>
+      <div class="dock-tabs">
+        <button class="dock-tab active" data-filter="all">All</button>
+        <button class="dock-tab" data-filter="avail">Available</button>
+        <button class="dock-tab" data-filter="occ">Occupied</button>
+      </div>
+      <select class="dock-sort" id="dock-sort-select">
+        <option value="num-asc">Sort: #1 → #400</option>
+        <option value="price-desc">Sort: Highest Price</option>
+        <option value="price-asc">Sort: Lowest Price</option>
+        <option value="takeovers-desc">Sort: Most Contested</option>
+      </select>
+    </div>
+    <button class="toggle-btn" id="dock-toggle"><span>▼</span> Minimize Cards</button>
+  </div>
+  <div class="cards-scroll" id="cards-scroll"></div>
+</section>
+
+<!-- Space Detail Panel -->
+<aside id="panel">
+  <div id="panel-header">
+    <button id="x" aria-label="Close">×</button>
+    <img id="pimg" alt="Current Space Art" style="display:none">
+    <div id="panel-placeholder">
+      <span style="font-size:32px">✦</span>
+      <span style="font-size:13px;font-weight:600">Unclaimed Digital Space</span>
+    </div>
+  </div>
+  <div id="pb">
+    <div class="panel-tags">
+      <span class="status-pill avail" id="panel-status-pill">Available</span>
+      <span id="panel-wall-pill" style="font-size:11px;color:var(--text-muted)">Front wall</span>
+    </div>
+    <h2 class="panel-title" id="panel-space-num">Space #1</h2>
+    <div class="panel-wall" id="panel-owner-line">Owned by None</div>
+
+    <div id="panel-desc-container" style="display:none;margin:8px 0 12px;padding:8px 12px;background:rgba(255,255,255,0.04);border-left:3px solid var(--gold);border-radius:4px">
+      <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.5px;color:var(--gold);font-weight:700;margin-bottom:2px">Description</div>
+      <div id="panel-desc-text" style="font-size:12.5px;color:#e2e8f0;line-height:1.4;word-break:break-word"></div>
+    </div>
+
+    <div class="meta-grid">
+      <div class="meta-item">
+        <span class="meta-label" id="panel-price-label">Starting Price</span>
+        <span class="meta-val gold" id="panel-price">₹25 minimum</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Takeovers</span>
+        <span class="meta-val" id="panel-takeovers">0 times</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Wall Grid</span>
+        <span class="meta-val" id="panel-grid-loc">100 Spaces</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Last Claimed</span>
+        <span class="meta-val" id="panel-date">Never</span>
+      </div>
+    </div>
+
+    <div class="panel-btns">
+      <button class="btn-primary" id="panel-action-btn">✦ Claim This Space</button>
+      <div id="owner-art-controls" style="display:none;gap:8px">
+        <button class="btn-secondary" id="panel-change-image-btn">Change artwork</button>
+        <button class="btn-secondary" id="panel-remove-image-btn">Remove artwork</button>
+        <input type="file" id="owner-art-file-input" accept="image/jpeg,image/png,image/webp" style="display:none">
+      </div>
+      <button class="btn-secondary" id="panel-history-btn">📜 View Ownership History</button>
+    </div>
+  </div>
+</aside>
+
+<!-- Purchase & Takeover Modal -->
+<div class="modal-overlay" id="purchase-modal">
+  <div class="modal-box">
+    <button class="modal-close" data-close="purchase-modal">×</button>
+    <div class="modal-header">
+      <h2 class="modal-title" id="purchase-title">Claim Space #1</h2>
+      <p class="modal-subtitle" id="purchase-subtitle">Upload your artwork and place your bid to secure this frame.</p>
+    </div>
+
+    <div id="takeover-warning-box" class="takeover-warning" style="display:none">
+      <i>⚠️</i>
+      <div>
+        <strong>Takeover Notice:</strong> Your image will replace the current image in this space. The previous owner's name and payment history will remain in the space's history, but their image will no longer be displayed.
+      </div>
+    </div>
+
+    <div id="claim-info-box" class="claim-info" style="display:none">
+      ✦ This space is currently unclaimed. Set a starting price of at least ₹25 to claim it.
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" id="bid-label">Enter your amount (₹)</label>
+      <input type="number" id="bid-amount-input" class="form-input currency" placeholder="₹ 25" min="25">
+      <div id="min-bid-hint" style="font-size:11.5px;color:var(--text-muted);margin-top:4px">Starting price: ₹25 minimum</div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Upload Frame Artwork (JPG, JPEG, PNG, WebP · 4:3 Aspect Ratio)</label>
+      <div class="upload-dropzone" id="upload-dropzone">
+        <span style="font-size:24px;display:block;margin-bottom:4px">📁</span>
+        <span style="font-size:13px;font-weight:600;color:#fff">Click or drag & drop image here</span>
+        <span style="font-size:11.5px;color:var(--text-muted);display:block;margin-top:2px">EXIF metadata will be removed automatically</span>
+        <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp" style="display:none">
+      </div>
+
+      <div class="preview-box" id="image-preview-box">
+        <img id="image-preview" alt="Preview">
+        <span class="fit-badge">4:3 Frame Preview</span>
+      </div>
+    </div>
+
+    <div class="form-group" style="margin-top:14px">
+      <label class="form-label">Space Description (Optional)</label>
+      <input type="text" id="space-desc-input" class="form-input" placeholder="e.g. Genesis artwork, abstract collection..." maxlength="140">
+      <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Displayed on the bottom-left corner of your space frame with your name & price.</div>
+    </div>
+
+    <button class="btn-primary" id="confirm-purchase-btn">Confirm Purchase</button>
+  </div>
+</div>
+
+<!-- Permanent Ownership History Modal -->
+<div class="modal-overlay" id="history-modal">
+  <div class="modal-box">
+    <button class="modal-close" data-close="history-modal">×</button>
+    <div class="modal-header">
+      <h2 class="modal-title" id="history-modal-title">Ownership History</h2>
+      <p class="modal-subtitle">Permanent, immutable record of all owners and takeovers for this space.</p>
+    </div>
+
+    <div class="history-list" id="history-list-content">
+      <!-- Injected dynamically -->
+    </div>
+  </div>
+</div>
+
+<!-- User Authentication Modal -->
+<div class="modal-overlay" id="auth-modal">
+  <div class="modal-box auth-box">
+    <button class="modal-close" data-close="auth-modal">×</button>
+    <div class="auth-eyebrow"><span class="auth-eyebrow-mark">400</span><span>400WALL · MEMBER ACCESS</span></div>
+    <div class="auth-hero">
+      <div class="modal-header">
+        <h2 class="modal-title" id="auth-title">Welcome back</h2>
+        <p class="modal-subtitle" id="auth-subtitle">Sign in to manage your artwork and gallery spaces.</p>
+      </div>
+    </div>
+
+    <div class="auth-tabs">
+      <button class="auth-tab active" data-tab="login">Sign In</button>
+      <button class="auth-tab" data-tab="register">Create Account</button>
+    </div>
+
+    <button class="google-btn" id="google-signin-btn">
+      <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
+      Continue with Google
+    </button>
+
+    <div class="divider" id="auth-divider">or continue with email</div>
+
+    <div id="auth-form">
+      <div class="form-group" id="reg-name-group" style="display:none">
+        <label class="form-label">Display Name</label>
+        <input type="text" id="auth-name" class="form-input" placeholder="e.g. Rahul Sharma">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <input type="email" id="auth-email" class="form-input" placeholder="you@domain.com">
+      </div>
+      <div class="form-group" id="auth-pass-group">
+        <div class="auth-field-heading">
+          <label class="form-label">Password</label>
+          <button type="button" class="auth-link" id="forgot-password-link">Forgot password?</button>
+        </div>
+        <input type="password" id="auth-password" class="form-input" placeholder="Minimum 6 characters">
+      </div>
+
+      <button class="btn-primary" id="auth-submit-btn">Sign In</button>
+    </div>
+    <div class="auth-footnote">Your account keeps your artwork and gallery activity together.</div>
+  </div>
+</div>
+
+<!-- User Profile Modal -->
+<div class="modal-overlay" id="profile-modal">
+  <div class="modal-box">
+    <button class="modal-close" data-close="profile-modal">×</button>
+    <div class="profile-header">
+      <img id="profile-pic-large" class="profile-avatar" src="" alt="Profile photo">
+      <div>
+        <div class="profile-kicker">400WALL MEMBER</div>
+        <h2 class="profile-name" id="profile-name">Your Profile</h2>
+        <p class="profile-email" id="profile-email">email@domain.com</p>
+      </div>
+    </div>
+
+    <div class="profile-stats">
+      <div class="profile-stat">
+        <span class="meta-label">Total Amount Spent</span>
+        <span class="meta-val gold" id="profile-total-spent">₹0</span>
+      </div>
+      <div class="profile-stat">
+        <span class="meta-label">Spaces Currently Owned</span>
+        <span class="meta-val" id="profile-spaces-count">0</span>
+      </div>
+      <div class="profile-stat">
+        <span class="meta-label">Member Since</span>
+        <span class="meta-val" id="profile-joined-date">-</span>
+      </div>
+    </div>
+
+    <section class="profile-section">
+      <h3 class="profile-section-title">Spaces Currently Owned</h3>
+      <div id="profile-owned-spaces" class="profile-space-list">
+        <span class="profile-empty">No active spaces owned yet.</span>
+      </div>
+    </section>
+
+    <section class="profile-section">
+      <h3 class="profile-section-title muted">Previously Owned</h3>
+      <div id="profile-prev-spaces" class="profile-space-list">
+        <span class="profile-empty">No previous spaces.</span>
+      </div>
+    </section>
+
+    <button class="btn-secondary profile-signout" id="logout-btn">Sign Out</button>
+  </div>
+</div>
+
+<!-- Gallery Statistics Dashboard Modal -->
+<div class="modal-overlay" id="stats-modal">
+  <div class="modal-box" style="width:min(600px, 100%)">
+    <button class="modal-close" data-close="stats-modal">×</button>
+    <div class="modal-header">
+      <h2 class="modal-title">400Wall Analytics</h2>
+      <p class="modal-subtitle">Live real-time performance and bidding statistics across the 400 frames.</p>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Spaces</div>
+        <div class="stat-value">400</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Occupied / Available</div>
+        <div class="stat-value" id="stats-occ-avail">0 / 400</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Takeovers</div>
+        <div class="stat-value" id="stats-takeovers">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Money Spent</div>
+        <div class="stat-value gold" id="stats-money">₹0</div>
+      </div>
+    </div>
+
+    <h4 style="font-size:13px;color:var(--gold);margin-bottom:10px">Crown Spaces</h4>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px">
+      <div class="stat-card" id="highest-space-card" style="cursor:pointer" title="Click to fly to space">
+        <div class="stat-label">Highest-Priced Space</div>
+        <div style="font-size:16px;font-weight:800;color:#fff" id="high-space-num">None yet</div>
+        <div style="font-size:12.5px;color:var(--gold)" id="high-space-price">₹0</div>
+      </div>
+      <div class="stat-card" id="most-contested-card" style="cursor:pointer" title="Click to fly to space">
+        <div class="stat-label">Most Contested Space</div>
+        <div style="font-size:16px;font-weight:800;color:#fff" id="contested-space-num">None yet</div>
+        <div style="font-size:12.5px;color:var(--text-muted)" id="contested-space-count">0 takeovers</div>
+      </div>
+    </div>
+
+    <h4 style="font-size:13px;color:var(--text-muted);margin-bottom:8px">Recent Gallery Activity</h4>
+    <div id="stats-recent-list" class="history-list" style="max-height:180px">
+      <!-- Recent takeovers injected dynamically -->
+    </div>
+  </div>
+</div>
+
+<div id="hud">WASD glide · Space/Shift elevation · Click frame to view & bid · O aerial overview</div>
+<div id="stick"><i></i></div>
+
+<div id="start">
+  <div class="welcome-card">
+    <h1>400wall</h1>
+    <p>Edition 001 · A multiplayer digital gallery of 400 permanent spaces (100 per wall). Each space operates independently with its own ownership and takeover bidding.</p>
+    <div class="start-features">
+      <div class="feat-box">
+        <b>400 Unique Spaces</b>
+        Independent pricing & ownership
+      </div>
+      <div class="feat-box">
+        <b>Competitive Takeovers</b>
+        Outbid & replace active images
+      </div>
+      <div class="feat-box">
+        <b>Permanent History</b>
+        Never-deleted ownership record
+      </div>
+      <div class="feat-box">
+        <b>3D Flight Exploration</b>
+        WASD, aerial overview & touch
+      </div>
+    </div>
+    <button id="go">Enter 3D Gallery</button>
+  </div>
+</div>
+
+<!-- Load Three.js & Razorpay Checkout SDK -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script src="firebase-config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+
+<script>
+(function(){
+'use strict';
+
+if (window.isFirebaseConfigured && window.isFirebaseConfigured()) {
+  firebase.initializeApp(window.FIREBASE_CONFIG);
+  window.firebaseAuthInstance = firebase.auth();
+}
+
+const fmt = n => '₹' + Number(n).toLocaleString('en-IN');
+const MIN_STARTING_PRICE = 25;
+const $ = id => document.getElementById(id);
+const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[char]));
+
+// ==========================================
+// CLIENT STATE & AUTHENTICATION
+// ==========================================
+let currentUser = null;
+let authToken = localStorage.getItem('400wall_token') || null;
+
+function showToast(msg, isError = false) {
+  const toast = $('toast');
+  toast.textContent = msg;
+  toast.style.borderColor = isError ? 'var(--danger)' : 'var(--panel-border)';
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 3500);
+}
+
+async function loadCurrentUser() {
+  if (!authToken) {
+    updateAuthUI(null);
+    return;
+  }
+  try {
+    const res = await fetch('/api/auth/me', {
+      headers: { 'Authorization': `Bearer ${authToken}` }
+    });
+    if (res.ok) {
+      const data = await res.json();
+      currentUser = data.user;
+      currentUser.spacesOwned = data.spacesOwned;
+      currentUser.spacesPreviouslyOwned = data.spacesPreviouslyOwned;
+      updateAuthUI(currentUser);
+      if (selectedFrame) showSpaceDetail(selectedFrame);
+    } else {
+      localStorage.removeItem('400wall_token');
+      authToken = null;
+      updateAuthUI(null);
+    }
+  } catch (err) {
+    console.warn('Auth check offline or failed:', err);
+    updateAuthUI(null);
+  }
+}
+
+function updateAuthUI(user) {
+  if (user) {
+    if ($('login-nav-btn')) $('login-nav-btn').style.display = 'none';
+    if ($('user-profile-pill')) {
+      $('user-profile-pill').style.display = 'flex';
+      $('user-avatar-img').src = user.photoURL || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(user.displayName)}`;
+      $('user-display-name').textContent = user.displayName;
+    }
+    if ($('minimal-login-btn')) $('minimal-login-btn').style.display = 'none';
+    if ($('minimal-user-pill')) {
+      $('minimal-user-pill').style.display = 'flex';
+      $('minimal-user-avatar').src = user.photoURL || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(user.displayName)}`;
+      $('minimal-user-name').textContent = user.displayName;
+    }
+  } else {
+    if ($('login-nav-btn')) $('login-nav-btn').style.display = 'flex';
+    if ($('user-profile-pill')) $('user-profile-pill').style.display = 'none';
+    if ($('minimal-login-btn')) $('minimal-login-btn').style.display = 'flex';
+    if ($('minimal-user-pill')) $('minimal-user-pill').style.display = 'none';
+  }
+}
+
+// Modal open/close helpers
+function openModal(id) { $(id).classList.add('open'); }
+function closeModal(id) { $(id).classList.remove('open'); }
+document.querySelectorAll('.modal-close').forEach(btn => {
+  btn.onclick = () => closeModal(btn.dataset.close);
+});
+document.querySelectorAll('.modal-overlay').forEach(modal => {
+  modal.onclick = (e) => { if (e.target === modal) modal.classList.remove('open'); };
+});
+
+// Auth Modal Handlers
+$('login-nav-btn').onclick = () => {
+  setAuthTab('login');
+  openModal('auth-modal');
+};
+
+if ($('minimal-login-btn')) {
+  $('minimal-login-btn').onclick = () => {
+    setAuthTab('login');
+    openModal('auth-modal');
+  };
+}
+
+if ($('minimal-user-pill')) {
+  $('minimal-user-pill').onclick = () => {
+    $('user-profile-pill').click();
+  };
+}
+
+$('user-profile-pill').onclick = async () => {
+  if (!currentUser) return;
+  const profileAvatar = $('profile-pic-large');
+  const fallbackAvatar = `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(currentUser.displayName || currentUser.email)}`;
+  profileAvatar.onerror = () => {
+    profileAvatar.onerror = null;
+    profileAvatar.src = fallbackAvatar;
+  };
+  profileAvatar.src = currentUser.photoURL || fallbackAvatar;
+  $('profile-name').textContent = currentUser.displayName;
+  $('profile-email').textContent = currentUser.email;
+  $('profile-total-spent').textContent = fmt(currentUser.totalSpent || 0);
+  $('profile-joined-date').textContent = new Date(currentUser.createdAt).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+
+  // Refresh owned spaces
+  try {
+    const res = await fetch('/api/auth/me', {
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    if (res.ok) {
+      const udata = await res.json();
+      $('profile-spaces-count').textContent = udata.spacesOwned?.length || 0;
+      const ownedCont = $('profile-owned-spaces');
+      if (udata.spacesOwned && udata.spacesOwned.length > 0) {
+        ownedCont.innerHTML = udata.spacesOwned.map(s => 
+          `<button class="filter-btn active" style="font-size:11px" onclick="jumpToSpace(${s.number});closeModal('profile-modal')">Space #${s.number} (${fmt(s.price)})</button>`
+        ).join('');
+      } else {
+        ownedCont.innerHTML = '<span class="profile-empty">No active spaces owned yet.</span>';
+      }
+
+      const prevCont = $('profile-prev-spaces');
+      if (udata.spacesPreviouslyOwned && udata.spacesPreviouslyOwned.length > 0) {
+        prevCont.innerHTML = udata.spacesPreviouslyOwned.map(num =>
+          `<button class="filter-btn" style="font-size:11px" onclick="jumpToSpace(${num});closeModal('profile-modal')">Space #${num}</button>`
+        ).join('');
+      } else {
+        prevCont.innerHTML = '<span class="profile-empty">No previous spaces.</span>';
+      }
+    }
+  } catch(e) { console.error(e); }
+
+  openModal('profile-modal');
+};
+
+$('logout-btn').onclick = () => {
+  if (window.firebaseAuthInstance) window.firebaseAuthInstance.signOut().catch(console.error);
+  localStorage.removeItem('400wall_token');
+  authToken = null;
+  currentUser = null;
+  updateAuthUI(null);
+  if (selectedFrame) showSpaceDetail(selectedFrame);
+  closeModal('profile-modal');
+  showToast('You have been signed out.');
+};
+
+let currentAuthTab = 'login';
+function setAuthTab(tab) {
+  currentAuthTab = tab;
+  document.querySelectorAll('.auth-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === (tab === 'forgot' ? '' : tab)));
+  $('reg-name-group').style.display = tab === 'register' ? 'block' : 'none';
+  $('auth-pass-group').style.display = tab === 'forgot' ? 'none' : 'block';
+  $('forgot-password-link').style.display = tab === 'register' || tab === 'forgot' ? 'none' : 'inline-block';
+  $('google-signin-btn').style.display = tab === 'forgot' ? 'none' : 'flex';
+  $('auth-divider').style.display = tab === 'forgot' ? 'none' : 'flex';
+  $('auth-title').textContent = tab === 'register' ? 'Create your account' : tab === 'forgot' ? 'Reset your password' : 'Welcome back';
+  $('auth-subtitle').textContent = tab === 'register'
+    ? 'Join the gallery and make a space your own.'
+    : tab === 'forgot'
+      ? 'We’ll email you a secure link to reset your password.'
+      : 'Sign in to manage your artwork and gallery spaces.';
+  $('auth-submit-btn').textContent = tab === 'login' ? 'Sign In' : (tab === 'register' ? 'Create Account' : 'Send Reset Link');
+}
+document.querySelectorAll('.auth-tab').forEach(t => {
+  t.onclick = () => setAuthTab(t.dataset.tab);
+});
+$('forgot-password-link').onclick = () => setAuthTab('forgot');
+
+async function createAppSession(firebaseUser) {
+  const idToken = await firebaseUser.getIdToken();
+  const res = await fetch('/api/auth/firebase-session', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idToken })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error([data.error, data.details].filter(Boolean).join(' ') || 'Could not start your account session');
+  authToken = data.token;
+  localStorage.setItem('400wall_token', authToken);
+  currentUser = data.user;
+  updateAuthUI(currentUser);
+  if (selectedFrame) showSpaceDetail(selectedFrame);
+  closeModal('auth-modal');
+  showToast(`Welcome, ${currentUser.displayName}!`);
+}
+
+$('auth-submit-btn').onclick = async () => {
+  const email = $('auth-email').value.trim();
+  const password = $('auth-password').value;
+  const displayName = $('auth-name').value.trim();
+
+  if (!window.firebaseAuthInstance) {
+    return showToast('Firebase is not configured yet. Add the Web app settings first.', true);
+  }
+
+  if (!email) return showToast('Please enter your email', true);
+
+  if (currentAuthTab === 'forgot') {
+    try {
+      await firebaseAuthInstance.sendPasswordResetEmail(email);
+      showToast('Password reset email sent.');
+      closeModal('auth-modal');
+    } catch (err) {
+      showToast(err.message || 'Could not send the reset email.', true);
+    }
+    return;
+  }
+
+  if (!password) return showToast('Please enter your password', true);
+
+  let accountCreated = false;
+  try {
+    let credential;
+    if (currentAuthTab === 'register') {
+      if (!displayName) return showToast('Please enter your display name', true);
+      credential = await firebaseAuthInstance.createUserWithEmailAndPassword(email, password);
+      accountCreated = true;
+      await credential.user.updateProfile({ displayName });
+    } else {
+      credential = await firebaseAuthInstance.signInWithEmailAndPassword(email, password);
+    }
+    await createAppSession(credential.user);
+  } catch (err) {
+    const message = err.code === 'auth/email-already-in-use'
+      ? 'An account already exists with this email. Please sign in instead.'
+      : accountCreated
+        ? 'Your Firebase account was created, but Room400 could not finish signing you in. Try Sign In; if it still fails, check the server Firebase Admin credentials.'
+      : err.message || 'Authentication failed';
+    showToast(message, true);
+  }
+};
+
+// Firebase Google Sign-In
+$('google-signin-btn').onclick = async () => {
+  if (!window.firebaseAuthInstance) {
+    return showToast('Firebase is not configured yet. Add the Web app settings first.', true);
+  }
+  try {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    const credential = await firebaseAuthInstance.signInWithPopup(provider);
+    await createAppSession(credential.user);
+  } catch (err) {
+    showToast(err.message || 'Google sign-in failed', true);
+  }
+};
+
+// ==========================================
+// 3D ROOM & THREE.JS INITIALIZATION
+// ==========================================
+const W = 52, D = 52, H = 11.5;
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x050818);
+
+const cam = new THREE.PerspectiveCamera(70, 1, 0.1, 400);
+cam.rotation.order = 'YXZ';
+const ov = new THREE.PerspectiveCamera(55, 1, 0.1, 400);
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  cam.aspect = ov.aspect = innerWidth / innerHeight;
+  cam.updateProjectionMatrix();
+  ov.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+// Materials & Mesh Builders
+const std = (c, r = 0.9, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+const box = (w, h, d, mat, x, y, z) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  scene.add(m);
+  return m;
+};
+
+const wallM = std(0x2b3040, 0.9);
+const trim = std(0x0e0f14, 0.5, 0.2);
+
+// Luxury Floor with subtle terrazzo procedural map
+const mc = document.createElement('canvas'); mc.width = mc.height = 512;
+{
+  const g = mc.getContext('2d');
+  g.fillStyle = '#6b7285'; g.fillRect(0, 0, 512, 512);
+  const cols = ['#4a5064', '#333847', '#252936', '#8e96aa'];
+  for (let i = 0; i < 300; i++) {
+    g.fillStyle = cols[(Math.random() * cols.length) | 0];
+    g.beginPath();
+    const x = Math.random() * 512, y = Math.random() * 512, r = 1 + Math.random() * 3.5;
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  }
+}
+const floorTex = new THREE.CanvasTexture(mc);
+floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
+floorTex.repeat.set(W / 6, D / 6);
+floorTex.encoding = THREE.sRGBEncoding;
+
+const floorM = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.18, metalness: 0.08 });
+box(W, 0.3, D, floorM, 0, -0.15, 0);
+
+// Ceiling & Walls
+const ceilM = std(0x9fb4ff);
+ceilM.transparent = true; ceilM.opacity = 0.12; ceilM.depthWrite = false;
+const ceiling = box(W, 0.3, D, ceilM, 0, H + 0.15, 0);
+
+box(W + 0.6, H, 0.3, wallM, 0, H / 2, -D / 2 - 0.15); // Front
+box(W + 0.6, H, 0.3, wallM, 0, H / 2, D / 2 + 0.15);  // Back
+box(0.3, H, D, wallM, -W / 2 - 0.15, H / 2, 0);        // Left
+box(0.3, H, D, wallM, W / 2 + 0.15, H / 2, 0);         // Right
+
+// Trims
+box(W, 0.18, 0.06, trim, 0, 0.09, -D / 2 + 0.03);
+box(W, 0.18, 0.06, trim, 0, 0.09, D / 2 - 0.03);
+box(0.06, 0.18, D, trim, -W / 2 + 0.03, 0.09, 0);
+box(0.06, 0.18, D, trim, W / 2 - 0.03, 0.09, 0);
+
+// Overhead architectural light strips
+const glow = new THREE.MeshBasicMaterial({ color: 0xdfeaff });
+const strips = [];
+for (let i = -2; i <= 2; i++) {
+  strips.push(box(0.12, 0.04, D - 2, glow, i * 9, H - 0.02, 0));
+}
+
+// Lighting Setup
+const amb = new THREE.AmbientLight(0x8fa8ff, 0.45);
+scene.add(amb);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x666677, 0.3));
+
+const dl = new THREE.DirectionalLight(0xaabfff, 0.4);
+dl.position.set(0, H, 8);
+scene.add(dl);
+
+// Spotlights on walls
+[-18, -9, 0, 9, 18].forEach(x => {
+  const s = new THREE.SpotLight(0xffe9c4, 1.3, 36, 0.6, 0.6);
+  s.position.set(x, H - 0.2, -10);
+  s.target.position.set(x, 5.4, -D / 2);
+  scene.add(s, s.target);
+});
+
+// Centerpiece Plinth & Kinetic Torus Knot
+const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1, 0.6, 32), std(0xeeeeee, 0.4));
+pl.position.set(0, 0.3, -1);
+scene.add(pl);
+const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(0.45, 0.14, 120, 16), std(0xd4a93c, 0.25, 0.9));
+knot.position.set(0, 1.5, -1);
+scene.add(knot);
+
+// Celestial Night Sky Sphere & Clouds
+const sk = document.createElement('canvas'); sk.width = 1024; sk.height = 512;
+{
+  const g = sk.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 512);
+  gr.addColorStop(0, '#02030c'); gr.addColorStop(0.55, '#0b1233'); gr.addColorStop(1, '#26305f');
+  g.fillStyle = gr; g.fillRect(0, 0, 1024, 512);
+  for (let i = 0; i < 1100; i++) {
+    g.fillStyle = `rgba(255,255,255,${0.2 + Math.random() * 0.8})`;
+    const r = Math.random() < 0.05 ? 2 : 1;
+    g.fillRect(Math.random() * 1024, Math.random() * 440, r, r);
+  }
+}
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(300, 32, 16),
+  new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sk), side: THREE.BackSide, depthWrite: false })
+);
+sky.renderOrder = -1;
+scene.add(sky);
+
+const moon = new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), new THREE.MeshBasicMaterial({ color: 0xfff6dc }));
+moon.position.set(-90, 115, -130);
+scene.add(moon);
+const halo = new THREE.Mesh(new THREE.SphereGeometry(17, 24, 16), new THREE.MeshBasicMaterial({ color: 0xbfd0ff, transparent: true, opacity: 0.14, depthWrite: false }));
+halo.position.copy(moon.position);
+scene.add(halo);
+
+// ==========================================
+// 400 SPACES & FRAME RENDERING
+// ==========================================
+const frames = [];
+const picks = [];
+const textureLoader = new THREE.TextureLoader();
+
+// Helper to draw clean rounded rectangles for badge cards
+function drawBadgeRoundedRect(ctx, x, y, width, height, radius) {
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + width - radius, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+  ctx.lineTo(x + width, y + height - radius);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  ctx.lineTo(x + radius, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+// Dynamic canvas texture generator for space frames
+function renderFrameCanvas(space) {
+  const w = 400, h = 300;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+
+  if (space.status === 'occupied') {
+    const gr = g.createLinearGradient(0, 0, w, h);
+    gr.addColorStop(0, '#161a2d'); gr.addColorStop(1, '#0e1220');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+
+    // Bottom-left compact badge (no background shadow)
+    const ownerName = space.currentOwnerName || 'Collector';
+    const priceStr = fmt(space.currentPrice || 0);
+    const descText = (space.description || '').trim();
+
+    g.font = '800 16px "Plus Jakarta Sans", sans-serif';
+    const nameW = g.measureText(ownerName).width;
+    g.font = '700 14px "JetBrains Mono", monospace';
+    const priceW = g.measureText(priceStr).width;
+    let descW = 0;
+    if (descText) {
+      g.font = '500 11px "Plus Jakarta Sans", sans-serif';
+      descW = g.measureText(descText.slice(0, 30)).width;
+    }
+
+    const badgeW = Math.max(nameW, priceW, descW) + 24;
+    const badgeH = descText ? 62 : 46;
+    const badgeX = 14;
+    const badgeY = h - badgeH - 14;
+
+    g.fillStyle = 'rgba(8, 12, 22, 0.9)';
+    drawBadgeRoundedRect(g, badgeX, badgeY, badgeW, badgeH, 8);
+    g.fill();
+    g.strokeStyle = 'rgba(229, 190, 94, 0.45)';
+    g.lineWidth = 1.5;
+    g.stroke();
+
+    g.fillStyle = '#ffffff';
+    g.font = '800 16px "Plus Jakarta Sans", sans-serif';
+    g.textAlign = 'left';
+    g.fillText(ownerName, badgeX + 12, badgeY + 18);
+
+    g.fillStyle = '#e5be5e';
+    g.font = '700 14px "JetBrains Mono", monospace';
+    g.textAlign = 'left';
+    g.fillText(priceStr, badgeX + 12, badgeY + 36);
+
+    if (descText) {
+      g.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      g.font = '500 11px "Plus Jakarta Sans", sans-serif';
+      g.textAlign = 'left';
+      g.fillText(descText.slice(0, 30), badgeX + 12, badgeY + 52);
+    }
+  } else {
+    // Unclaimed Available Frame Canvas (Clean, modern dark luxury aesthetic)
+    const gr = g.createLinearGradient(0, 0, w, h);
+    gr.addColorStop(0, '#0e1324'); gr.addColorStop(1, '#080a14');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+
+    // Subtle dashed frame inner line
+    g.strokeStyle = 'rgba(229, 190, 94, 0.45)';
+    g.lineWidth = 3;
+    g.setLineDash([10, 8]);
+    g.strokeRect(18, 18, w - 36, h - 36);
+    g.setLineDash([]);
+
+    // Gold Top Ribbon
+    g.fillStyle = '#e5be5e';
+    g.fillRect(18, 18, w - 36, 12);
+
+    // Space Number
+    g.fillStyle = '#ffffff';
+    g.font = '800 42px "Plus Jakarta Sans", sans-serif';
+    g.textAlign = 'center';
+    g.fillText('#' + space.number, w / 2, h / 2 - 12);
+
+    // Price
+    g.fillStyle = '#e5be5e';
+    g.font = '700 24px "JetBrains Mono", monospace';
+    g.fillText(space.currentPrice > 0 ? fmt(space.currentPrice) : 'Starting ₹25', w / 2, h / 2 + 28);
+
+    // Status
+    g.fillStyle = '#34d399';
+    g.font = '600 15px "Plus Jakarta Sans", sans-serif';
+    g.fillText('AVAILABLE FOR CLAIM', w / 2, h / 2 + 62);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+// Build composite texture with image + bottom-left badge (Name, Price, optional Description)
+// Completely unshaded image — only a compact badge in the bottom-left corner
+function createOccupiedSpaceTexture(space, callback) {
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    const w = 1024, h = 768; // 4:3 high-res canvas
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d');
+
+    // 1. Draw image with cover fit — 100% clean, NO overall shadow / gradient
+    const imgAspect = img.width / img.height;
+    const canvasAspect = w / h;
+    let sx = 0, sy = 0, sw = img.width, sh = img.height;
+    if (imgAspect > canvasAspect) {
+      sw = img.height * canvasAspect;
+      sx = (img.width - sw) / 2;
+    } else {
+      sh = img.width / canvasAspect;
+      sy = (img.height - sh) / 2;
+    }
+    g.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+
+    // 2. Compact Bottom-Left Badge Card (NO screen-wide shadow)
+    const ownerName = space.currentOwnerName || 'Collector';
+    const priceStr = fmt(space.currentPrice || 0);
+    const descText = (space.description || '').trim();
+
+    // Measure text dimensions for precise badge sizing
+    g.font = '800 30px "Plus Jakarta Sans", sans-serif';
+    const nameW = g.measureText(ownerName).width;
+
+    g.font = '700 25px "JetBrains Mono", monospace';
+    const priceW = g.measureText(priceStr).width;
+
+    let descW = 0;
+    let truncatedDesc = '';
+    if (descText) {
+      g.font = '500 19px "Plus Jakarta Sans", sans-serif';
+      truncatedDesc = descText;
+      const maxDescW = 400;
+      if (g.measureText(truncatedDesc).width > maxDescW) {
+        while (g.measureText(truncatedDesc + '...').width > maxDescW && truncatedDesc.length > 3) {
+          truncatedDesc = truncatedDesc.slice(0, -1);
+        }
+        truncatedDesc += '...';
+      }
+      descW = g.measureText(truncatedDesc).width;
+    }
+
+    const padX = 22;
+    const padY = 16;
+    const badgeW = Math.max(nameW, priceW, descW) + padX * 2 + 10;
+    const badgeH = descText ? 116 : 84;
+    const badgeX = 28;
+    const badgeY = h - badgeH - 28;
+
+    // Draw compact badge background
+    g.fillStyle = 'rgba(8, 12, 22, 0.9)';
+    drawBadgeRoundedRect(g, badgeX, badgeY, badgeW, badgeH, 12);
+    g.fill();
+
+    // Subtle luxury gold border
+    g.strokeStyle = 'rgba(229, 190, 94, 0.55)';
+    g.lineWidth = 2.5;
+    g.stroke();
+
+    // Draw Owner Name inside badge
+    g.font = '800 30px "Plus Jakarta Sans", sans-serif';
+    g.fillStyle = '#ffffff';
+    g.textAlign = 'left';
+    g.fillText(ownerName, badgeX + padX, badgeY + padY + 24);
+
+    // Draw Rupee Price inside badge
+    g.font = '700 25px "JetBrains Mono", monospace';
+    g.fillStyle = '#e5be5e';
+    g.textAlign = 'left';
+    g.fillText(priceStr, badgeX + padX, badgeY + padY + 54);
+
+    // Draw Description if present inside badge
+    if (descText && truncatedDesc) {
+      g.font = '500 19px "Plus Jakarta Sans", sans-serif';
+      g.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      g.textAlign = 'left';
+      g.fillText(truncatedDesc, badgeX + padX, badgeY + padY + 84);
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    if (callback) callback(tex);
+  };
+
+  img.onerror = () => {
+    if (callback) callback(renderFrameCanvas(space));
+  };
+
+  img.src = space.currentImageUrl;
+}
+
+function updateFrameVisual(f, spaceData) {
+  Object.assign(f, spaceData);
+
+  if (f.status === 'occupied' && f.currentImageUrl) {
+    createOccupiedSpaceTexture(f, tex => {
+      if (f.mesh) {
+        f.mesh.material.map = tex;
+        f.mesh.material.needsUpdate = true;
+      }
+    });
+  } else {
+    if (f.mesh) {
+      f.mesh.material.map = renderFrameCanvas(f);
+      f.mesh.material.needsUpdate = true;
+    }
+  }
+}
+
+// Generate the 400 3D Frame Meshes in Scene
+function buildGalleryFrames(spacesData) {
+  const w = 1.8, h = 1.35;
+  const frameGoldMat = std(0xd4a93c, 0.3, 0.85);
+
+  spacesData.forEach(s => {
+    const g = new THREE.Group();
+    g.position.set(s.x, s.y, s.z);
+    g.rotation.y = s.ry;
+
+    // Outer border frame box (appears on hover / selection)
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, h + 0.2, 0.12), frameGoldMat.clone());
+    b.position.z = 0.04;
+    b.visible = false;
+    g.add(b);
+
+    // Inner Art Canvas Plane
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: renderFrameCanvas(s) }));
+    p.position.z = 0.14;
+    p.userData.f = s;
+    p.userData.border = b;
+    g.add(p);
+
+    scene.add(g);
+    s.mesh = p;
+    s.slot = { x: s.x, y: s.y, z: s.z, ry: s.ry, wall: s.wall };
+    frames.push(s);
+    picks.push(p);
+
+    if (s.status === 'occupied' && s.currentImageUrl) {
+      updateFrameVisual(s, s);
+    }
+  });
+
+  renderAvailableCards();
+  updateDockStats();
+}
+
+// ==========================================
+// SPACE SELECTION & DETAIL PANEL
+// ==========================================
+let selectedFrame = null;
+const panel = $('panel');
+
+function showSpaceDetail(f) {
+  selectedFrame = f;
+  $('panel-space-num').textContent = `Space #${f.number}`;
+  $('panel-wall-pill').textContent = f.wall;
+  $('panel-price-label').textContent = f.status === 'occupied' ? 'Current Price' : 'Starting Price';
+  $('panel-price').textContent = f.status === 'occupied'
+    ? fmt(f.currentPrice || 0)
+    : `${fmt(MIN_STARTING_PRICE)} minimum`;
+  $('panel-takeovers').textContent = `${f.takeoverCount || 0} times`;
+  $('panel-date').textContent = f.lastPurchasedAt ? new Date(f.lastPurchasedAt).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Never';
+
+  const isOcc = f.status === 'occupied' && f.currentOwnerName;
+  $('panel-status-pill').textContent = isOcc ? 'Occupied' : 'Available';
+  $('panel-status-pill').className = `status-pill ${isOcc ? 'occ' : 'avail'}`;
+  $('panel-owner-line').textContent = isOcc ? `Owned by ${f.currentOwnerName}` : 'Unclaimed digital real estate';
+
+  const descContainer = $('panel-desc-container');
+  const descText = $('panel-desc-text');
+  if (descContainer && descText) {
+    if (f.description && f.description.trim()) {
+      descText.textContent = f.description.trim();
+      descContainer.style.display = 'block';
+    } else {
+      descContainer.style.display = 'none';
+    }
+  }
+
+  const pimg = $('pimg');
+  const ph = $('panel-placeholder');
+
+  if (isOcc && f.currentImageUrl) {
+    pimg.src = f.currentImageUrl;
+    pimg.style.display = 'block';
+    ph.style.display = 'none';
+  } else {
+    pimg.style.display = 'none';
+    ph.style.display = 'flex';
+  }
+
+  // Configure Primary Action Button
+  const actBtn = $('panel-action-btn');
+  const isOwner = Boolean(isOcc && f.isCurrentUserOwner);
+  $('owner-art-controls').style.display = isOwner ? 'flex' : 'none';
+  $('panel-remove-image-btn').style.display = f.currentImageUrl ? 'block' : 'none';
+  if (isOcc) {
+    actBtn.textContent = `⚔ Take Over Space (${fmt(f.currentPrice)})`;
+    actBtn.className = 'btn-primary';
+  } else {
+    actBtn.textContent = '✦ Claim This Space (Starting ₹25)';
+    actBtn.className = 'btn-primary btn-gold';
+  }
+
+  panel.style.display = 'block';
+}
+
+$('x').onclick = () => { panel.style.display = 'none'; };
+
+$('panel-change-image-btn').onclick = () => $('owner-art-file-input').click();
+$('owner-art-file-input').onchange = async event => {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = '';
+  if (!file || !selectedFrame || !currentUser) return;
+
+  const spaceNumber = selectedFrame.number;
+  const button = $('panel-change-image-btn');
+  button.disabled = true;
+  button.textContent = 'Saving artwork...';
+  try {
+    const cleanFile = await createCleanImageFile(file);
+    const formData = new FormData();
+    formData.append('image', cleanFile);
+    const response = await fetch(`/api/spaces/${spaceNumber}/image`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${authToken}` },
+      body: formData
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not replace artwork.');
+    const frame = frames.find(item => item.number === data.space.number);
+    if (frame) {
+      updateFrameVisual(frame, data.space);
+      showSpaceDetail(frame);
+    }
+    showToast('Artwork updated. Your ownership and price are unchanged.');
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Change artwork';
+  }
+};
+
+$('panel-remove-image-btn').onclick = async () => {
+  if (!selectedFrame || !confirm('Remove the artwork from this space? Your ownership will stay unchanged.')) return;
+  const button = $('panel-remove-image-btn');
+  button.disabled = true;
+  try {
+    const response = await fetch(`/api/spaces/${selectedFrame.number}/image`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not remove artwork.');
+    const frame = frames.find(item => item.number === data.space.number);
+    if (frame) {
+      updateFrameVisual(frame, data.space);
+      showSpaceDetail(frame);
+    }
+    showToast('Artwork removed. You still own this space.');
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    button.disabled = false;
+  }
+};
+
+// History Button in Detail Panel
+$('panel-history-btn').onclick = async () => {
+  if (!selectedFrame) return;
+  const num = selectedFrame.number;
+  $('history-modal-title').textContent = `Space #${num} Ownership History`;
+  const listCont = $('history-list-content');
+  listCont.innerHTML = '<div style="text-align:center;padding:20px;color:var(--text-muted)">Loading history...</div>';
+  openModal('history-modal');
+
+  try {
+    const res = await fetch(`/api/spaces/${num}/history`);
+    const history = await res.json();
+    if (history.length === 0) {
+      listCont.innerHTML = '<div style="text-align:center;padding:30px;color:var(--text-muted)">No takeovers yet. This space is currently unclaimed.</div>';
+      return;
+    }
+    // Per requirements: Show previous owners' names, amounts, and dates. Strictly NO past images.
+    listCont.innerHTML = history.map((h, i) => `
+      <div class="history-item">
+        <div class="history-owner">
+          <span class="history-num">#${history.length - i}</span>
+          <div class="history-details">
+            <b>${escapeHTML(h.ownerName || 'Anonymous')}</b>
+            <span>Acquired: ${new Date(h.acquiredAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+          </div>
+        </div>
+        <div class="history-price">
+          ${fmt(h.amountPaid)}
+          <span style="display:block;font-size:10px;font-weight:400;color:var(--text-muted)">Verified</span>
+        </div>
+      </div>
+    `).join('');
+  } catch (err) {
+    listCont.innerHTML = '<div style="color:var(--danger);text-align:center;padding:20px">Failed to load history</div>';
+  }
+};
+
+// Action Button in Detail Panel (Claim / Takeover)
+$('panel-action-btn').onclick = () => {
+  if (!currentUser) {
+    showToast('Please sign in or create an account to bid or claim spaces.', true);
+    openModal('auth-modal');
+    return;
+  }
+  openPurchaseModal(selectedFrame);
+};
+
+// ==========================================
+// PURCHASE & TAKEOVER MODAL WORKFLOW
+// ==========================================
+let uploadedImageUrl = null;
+let currentCropFile = null;
+
+function openPurchaseModal(f) {
+  uploadedImageUrl = null;
+  currentCropFile = null;
+  $('file-input').value = '';
+  $('image-preview-box').style.display = 'none';
+  if ($('space-desc-input')) $('space-desc-input').value = f.description || '';
+
+  const isOcc = f.status === 'occupied';
+  $('purchase-title').textContent = isOcc ? `Take Over Space #${f.number}` : `Claim Space #${f.number}`;
+  $('takeover-warning-box').style.display = isOcc ? 'flex' : 'none';
+  $('claim-info-box').style.display = isOcc ? 'none' : 'block';
+
+  const bidInput = $('bid-amount-input');
+  const minHint = $('min-bid-hint');
+  const minimumBid = isOcc
+    ? Math.max(MIN_STARTING_PRICE, (Number(f.currentPrice) || 0) + 1)
+    : MIN_STARTING_PRICE;
+
+  if (isOcc) {
+    bidInput.min = minimumBid;
+    bidInput.value = minimumBid;
+    minHint.innerHTML = `Current price: <strong style="color:var(--gold)">${fmt(f.currentPrice)}</strong> · Minimum bid required: <strong style="color:#fff">${fmt(minimumBid)}</strong>`;
+    $('confirm-purchase-btn').textContent = `Pay ${fmt(minimumBid)} & Take Over`;
+  } else {
+    bidInput.min = MIN_STARTING_PRICE;
+    bidInput.value = MIN_STARTING_PRICE;
+    minHint.textContent = `Minimum starting price: ${fmt(MIN_STARTING_PRICE)}.`;
+    $('confirm-purchase-btn').textContent = `Pay ${fmt(MIN_STARTING_PRICE)} & Claim Space`;
+  }
+
+  bidInput.oninput = () => {
+    const val = Math.floor(Number(bidInput.value) || 0);
+    if (isOcc) {
+      if (val < minimumBid) {
+        minHint.innerHTML = `<span style="color:var(--danger)">Current price: ${fmt(f.currentPrice)}. Minimum bid: ${fmt(minimumBid)}.</span>`;
+      } else {
+        minHint.innerHTML = `Bid valid: <strong style="color:#fff">${fmt(val)}</strong>`;
+      }
+      $('confirm-purchase-btn').textContent = `Pay ${fmt(val)} & Take Over`;
+    } else {
+      minHint.innerHTML = val < MIN_STARTING_PRICE
+        ? `<span style="color:var(--danger)">Minimum starting price is ${fmt(MIN_STARTING_PRICE)}</span>`
+        : `Starting price: <strong style="color:#fff">${fmt(val)}</strong>`;
+      $('confirm-purchase-btn').textContent = `Pay ${fmt(val)} & Claim Space`;
+    }
+  };
+
+  openModal('purchase-modal');
+}
+
+// Drag & Drop Image Upload with EXIF removal
+const dropzone = $('upload-dropzone');
+dropzone.onclick = () => $('file-input').click();
+
+['dragenter', 'dragover'].forEach(eventName => {
+  dropzone.addEventListener(eventName, e => { e.preventDefault(); dropzone.style.borderColor = 'var(--cyan)'; }, false);
+});
+['dragleave', 'drop'].forEach(eventName => {
+  dropzone.addEventListener(eventName, e => { e.preventDefault(); dropzone.style.borderColor = ''; }, false);
+});
+dropzone.addEventListener('drop', e => {
+  if (e.dataTransfer.files && e.dataTransfer.files[0]) handleSelectedImage(e.dataTransfer.files[0]);
+});
+$('file-input').onchange = e => {
+  if (e.target.files && e.target.files[0]) handleSelectedImage(e.target.files[0]);
+};
+
+// Re-encode artwork to strip EXIF metadata and fit the 4:3 frame ratio.
+function createCleanImageFile(file) {
+  if (!file.type.match(/image\/(jpeg|jpg|png|webp)/)) {
+    return Promise.reject(new Error('Unsupported format. Please upload JPG, PNG or WebP.'));
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    return Promise.reject(new Error('Image file too large. Maximum size is 10MB.'));
+  }
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read this image.'));
+    reader.onload = e => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('This image could not be opened.'));
+      img.onload = () => {
+        // Re-encode to clean canvas (removes all EXIF metadata naturally)
+        const canvas = document.createElement('canvas');
+        canvas.width = 800; canvas.height = 600; // 4:3 ratio
+        const ctx = canvas.getContext('2d');
+
+        // Draw fitted image (cover)
+        const scale = Math.max(canvas.width / img.width, canvas.height / img.height);
+        const x = (canvas.width - img.width * scale) / 2;
+        const y = (canvas.height - img.height * scale) / 2;
+        ctx.drawImage(img, x, y, img.width * scale, img.height * scale);
+
+        canvas.toBlob(blob => {
+          if (!blob) return reject(new Error('Could not prepare this image.'));
+          resolve(new File([blob], `clean_art_${Date.now()}.png`, { type: 'image/png' }));
+        }, 'image/png');
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleSelectedImage(file) {
+  try {
+    currentCropFile = await createCleanImageFile(file);
+    $('image-preview').src = URL.createObjectURL(currentCropFile);
+    $('image-preview-box').style.display = 'block';
+    showToast('Image ready (EXIF stripped & fitted to 4:3)');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+// Upload Image to Server
+async function uploadImageToServer() {
+  if (!currentCropFile) return null;
+  const formData = new FormData();
+  formData.append('image', currentCropFile);
+
+  const res = await fetch('/api/upload', {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${authToken}` },
+    body: formData
+  });
+
+  if (!res.ok) {
+    const errData = await res.json();
+    throw new Error(errData.error || 'Failed to upload image');
+  }
+
+  const data = await res.json();
+  return data.imageUrl;
+}
+
+// Purchase & Payment Execution
+$('confirm-purchase-btn').onclick = async () => {
+  if (!selectedFrame) return;
+  const num = selectedFrame.number;
+  const isOcc = selectedFrame.status === 'occupied';
+  const bidAmount = Math.floor(Number($('bid-amount-input').value) || 0);
+
+  // Validation
+  if (bidAmount < MIN_STARTING_PRICE) {
+    return showToast(`Every sale or takeover must be at least ${fmt(MIN_STARTING_PRICE)}.`, true);
+  }
+  if (isOcc && bidAmount <= selectedFrame.currentPrice) {
+    const minimumBid = Math.max(MIN_STARTING_PRICE, selectedFrame.currentPrice + 1);
+    return showToast(`Bid must be higher than ${fmt(selectedFrame.currentPrice)}. Minimum: ${fmt(minimumBid)}.`, true);
+  }
+
+  if (!currentCropFile) {
+    return showToast('Please select an image for this space.', true);
+  }
+
+  const btn = $('confirm-purchase-btn');
+  btn.disabled = true;
+  btn.textContent = 'Creating payment order...';
+
+  try {
+    const description = ($('space-desc-input') ? $('space-desc-input').value : '').trim();
+
+    // Create the payment order first; store the image only after payment succeeds.
+    const orderRes = await fetch(`/api/spaces/${num}/create-order`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authToken}`
+      },
+      body: JSON.stringify({
+        amount: bidAmount
+      })
+    });
+
+    const orderData = await orderRes.json();
+    if (!orderRes.ok) throw new Error(orderData.error || 'Failed to create payment order');
+
+    // Launch Razorpay Standard Checkout
+    if (orderData.isSimulated) {
+      // In Sandbox / Test Mode: Instant Zero-Friction Test Verification
+      const confirmSim = confirm(
+        `[Razorpay Sandbox Simulation]\n\nSpace: #${num}\nAmount: ${fmt(bidAmount)}\nOrder ID: ${orderData.orderId}\n\nClick OK to simulate successful payment verification!`
+      );
+      if (!confirmSim) {
+        btn.disabled = false;
+        btn.textContent = 'Confirm Purchase';
+        return;
+      }
+
+      btn.textContent = 'Saving your artwork...';
+      uploadedImageUrl = await uploadImageToServer();
+      await verifyPaymentOnServer(num, {
+        orderId: orderData.orderId,
+        paymentId: 'pay_sim_' + Date.now(),
+        signature: 'simulated_sig_ok',
+        amount: bidAmount,
+        imageUrl: uploadedImageUrl,
+        description,
+        isSimulated: true
+      });
+    } else {
+      if (!window.Razorpay) throw new Error('Razorpay Checkout did not load. Check your internet connection and try again.');
+      // Real Live Razorpay Gateway Popup
+      const options = {
+        key: orderData.keyId,
+        amount: orderData.amount,
+        currency: orderData.currency,
+        name: '400Wall Gallery',
+        description: isOcc ? `Takeover Space #${num}` : `Claim Space #${num}`,
+        order_id: orderData.orderId,
+        prefill: {
+          name: currentUser.displayName,
+          email: currentUser.email
+        },
+        theme: { color: '#7a3cff' },
+        handler: async function (response) {
+          try {
+            btn.disabled = true;
+            btn.textContent = 'Saving your artwork...';
+            uploadedImageUrl = await uploadImageToServer();
+            await verifyPaymentOnServer(num, {
+              orderId: response.razorpay_order_id,
+              paymentId: response.razorpay_payment_id,
+              signature: response.razorpay_signature,
+              amount: bidAmount,
+              imageUrl: uploadedImageUrl,
+              description,
+              isSimulated: false
+            });
+          } catch (err) {
+            showToast(`Payment succeeded, but the image could not be saved: ${err.message}. Please contact support before trying to pay again.`, true);
+            btn.disabled = false;
+            btn.textContent = 'Confirm Purchase';
+          }
+        },
+        modal: {
+          ondismiss: function () {
+            btn.disabled = false;
+            btn.textContent = 'Confirm Purchase';
+          }
+        }
+      };
+      const rzp = new window.Razorpay(options);
+      rzp.open();
+    }
+  } catch (err) {
+    showToast(err.message, true);
+    btn.disabled = false;
+    btn.textContent = 'Confirm Purchase';
+  }
+};
+
+async function verifyPaymentOnServer(spaceNum, payload) {
+  try {
+    const res = await fetch(`/api/spaces/${spaceNum}/verify-payment`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authToken}`
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      // Handles concurrency conflict (someone overtook the space in the meantime)
+      throw new Error(data.error || 'Payment verification failed');
+    }
+
+    closeModal('purchase-modal');
+    showToast(`🏆 VICTORY! Space #${spaceNum} is now yours at ${fmt(payload.amount)}!`);
+    showSpaceDetail(data.space);
+    loadCurrentUser(); // Refresh user profile stats
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    const btn = $('confirm-purchase-btn');
+    btn.disabled = false;
+    btn.textContent = 'Confirm Purchase';
+  }
+}
+
+// ==========================================
+// REAL-TIME SERVER-SENT EVENTS (SSE)
+// ==========================================
+function setupSSE() {
+  const evtSource = new EventSource('/api/events');
+  evtSource.onmessage = async e => {
+    try {
+      const data = JSON.parse(e.data);
+      if (data.type === 'SPACE_UPDATED') {
+        let updatedSpace = data.space;
+        if (authToken) {
+          const response = await fetch(`/api/spaces/${data.space.number}`, {
+            headers: { Authorization: `Bearer ${authToken}` }
+          });
+          if (response.ok) updatedSpace = (await response.json()).space;
+        }
+        const f = frames.find(frame => frame.number === updatedSpace.number);
+        if (f) {
+          updateFrameVisual(f, updatedSpace);
+          if (selectedFrame && selectedFrame.number === f.number) {
+            showSpaceDetail(f);
+          }
+        }
+        renderAvailableCards();
+        updateDockStats();
+      }
+    } catch(err) { console.error('SSE parse error:', err); }
+  };
+  evtSource.onerror = () => {
+    // Auto reconnection handled by browser
+  };
+}
+
+// ==========================================
+// SMOOTH CAMERA FLIGHT NAVIGATION
+// ==========================================
+let flyTarget = null, flyStart = null, flyDuration = 0, flyProgress = 1;
+
+function flyToFrame(f) {
+  panel.style.display = 'none';
+  const s = f.slot;
+  let tx = s.x, ty = s.y, tz = s.z, tyaw = s.ry, tpitch = 0;
+  const dist = 3.8;
+
+  if (Math.abs(s.ry) < 0.1) { tz += dist; tyaw = 0; }
+  else if (Math.abs(s.ry - Math.PI) < 0.1) { tz -= dist; tyaw = Math.PI; }
+  else if (Math.abs(s.ry - Math.PI / 2) < 0.1) { tx += dist; tyaw = Math.PI / 2; }
+  else if (Math.abs(s.ry + Math.PI / 2) < 0.1) { tx -= dist; tyaw = -Math.PI / 2; }
+
+  flyStart = { x: pos.x, y: pos.y, z: pos.z, yaw, pitch };
+  flyTarget = { x: tx, y: ty, z: tz, yaw: tyaw, pitch: tpitch, frame: f };
+  flyDuration = 0.75;
+  flyProgress = 0;
+}
+
+window.jumpToSpace = function(num) {
+  const f = frames.find(frame => frame.number === parseInt(num, 10));
+  if (f) flyToFrame(f);
+  else showToast(`Space #${num} not found`, true);
+};
+
+// Jump Search Input
+$('space-search-btn').onclick = () => {
+  const val = $('space-search-input').value;
+  if (val) jumpToSpace(val);
+};
+$('space-search-input').onkeydown = e => {
+  if (e.key === 'Enter') $('space-search-btn').click();
+};
+
+// ==========================================
+// BOTTOM CARDS DOCK & FILTERS
+// ==========================================
+let currentWallFilter = 'all';
+let currentStatusFilter = 'all';
+let currentSort = 'num-asc';
+
+function renderAvailableCards() {
+  const cardsScroll = $('cards-scroll');
+  cardsScroll.innerHTML = '';
+
+  let list = [...frames];
+
+  // Wall filter
+  if (currentWallFilter !== 'all') {
+    list = list.filter(f => f.wall === currentWallFilter);
+  }
+
+  // Status filter
+  if (currentStatusFilter === 'avail') {
+    list = list.filter(f => f.status === 'available');
+  } else if (currentStatusFilter === 'occ') {
+    list = list.filter(f => f.status === 'occupied');
+  }
+
+  // Sorting
+  if (currentSort === 'num-asc') {
+    list.sort((a, b) => a.number - b.number);
+  } else if (currentSort === 'price-desc') {
+    list.sort((a, b) => (b.currentPrice || 0) - (a.currentPrice || 0));
+  } else if (currentSort === 'price-asc') {
+    list.sort((a, b) => (a.currentPrice || 0) - (b.currentPrice || 0));
+  } else if (currentSort === 'takeovers-desc') {
+    list.sort((a, b) => (b.takeoverCount || 0) - (a.takeoverCount || 0));
+  }
+
+  $('dock-counter').textContent = `(${list.length})`;
+
+  list.forEach(f => {
+    const isOcc = f.status === 'occupied' && f.currentOwnerName;
+    const card = document.createElement('div');
+    card.className = 'space-card';
+    card.innerHTML = `
+      <div class="card-top">
+        <span class="space-num">Space #${f.number}</span>
+        <span class="status-pill ${isOcc ? 'occ' : 'avail'}">${isOcc ? 'Occupied' : 'Available'}</span>
+      </div>
+      <div class="card-wall">${f.wall} · ${isOcc ? escapeHTML(f.currentOwnerName) : 'Unclaimed'}</div>
+      <div class="card-bot">
+        <span class="card-price">${f.status === 'occupied' ? fmt(f.currentPrice || 0) : `${fmt(MIN_STARTING_PRICE)} minimum`}</span>
+        <button class="view-btn">View in Room</button>
+      </div>
+    `;
+    card.onclick = (e) => {
+      e.stopPropagation();
+      flyToFrame(f);
+    };
+    cardsScroll.appendChild(card);
+  });
+}
+
+function updateDockStats() {
+  const availCount = frames.filter(f => f.status === 'available').length;
+  $('avail-badge').textContent = `${availCount} / 400 Available`;
+}
+
+// Wall filter buttons
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.onclick = (e) => {
+    e.stopPropagation();
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentWallFilter = btn.dataset.wall;
+    renderAvailableCards();
+  };
+});
+
+// Dock tabs
+document.querySelectorAll('.dock-tab').forEach(t => {
+  t.onclick = () => {
+    document.querySelectorAll('.dock-tab').forEach(tb => tb.classList.remove('active'));
+    t.classList.add('active');
+    currentStatusFilter = t.dataset.filter;
+    renderAvailableCards();
+  };
+});
+
+// Dock sort select
+$('dock-sort-select').onchange = e => {
+  currentSort = e.target.value;
+  renderAvailableCards();
+};
+
+// Dock Minimize Toggle
+let dockMinimized = false;
+$('dock-toggle').onclick = (e) => {
+  e.stopPropagation();
+  dockMinimized = !dockMinimized;
+  $('cards-dock').classList.toggle('minimized', dockMinimized);
+  $('dock-toggle').innerHTML = dockMinimized ? '<span>▲</span> Show Cards' : '<span>▼</span> Minimize Cards';
+};
+
+// ==========================================
+// GALLERY STATISTICS DASHBOARD
+// ==========================================
+$('stats-btn').onclick = async () => {
+  openModal('stats-modal');
+  try {
+    const res = await fetch('/api/stats');
+    const s = await res.json();
+    $('stats-occ-avail').textContent = `${s.occupiedSpaces} / ${s.availableSpaces}`;
+    $('stats-takeovers').textContent = s.totalTakeovers;
+    $('stats-money').textContent = fmt(s.totalMoneySpent);
+
+    if (s.highestPriced) {
+      $('high-space-num').textContent = `Space #${s.highestPriced.number} (${s.highestPriced.ownerName})`;
+      $('high-space-price').textContent = fmt(s.highestPriced.currentPrice);
+      $('highest-space-card').onclick = () => { jumpToSpace(s.highestPriced.number); closeModal('stats-modal'); };
+    }
+
+    if (s.mostTakenOver) {
+      $('contested-space-num').textContent = `Space #${s.mostTakenOver.number} (${s.mostTakenOver.ownerName})`;
+      $('contested-space-count').textContent = `${s.mostTakenOver.takeoverCount} takeovers`;
+      $('most-contested-card').onclick = () => { jumpToSpace(s.mostTakenOver.number); closeModal('stats-modal'); };
+    }
+
+    const recCont = $('stats-recent-list');
+    if (s.recentTakeovers && s.recentTakeovers.length > 0) {
+      recCont.innerHTML = s.recentTakeovers.map(r => `
+        <div class="history-item" style="cursor:pointer" onclick="jumpToSpace(${r.spaceId});closeModal('stats-modal')">
+          <div class="history-owner">
+            <span class="history-num">#${r.spaceId}</span>
+            <div class="history-details">
+              <b>${escapeHTML(r.ownerName || 'Anonymous')}</b>
+              <span>${new Date(r.acquiredAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>
+            </div>
+          </div>
+          <div class="history-price">${fmt(r.amountPaid)}</div>
+        </div>
+      `).join('');
+    } else {
+      recCont.innerHTML = '<div style="text-align:center;padding:14px;color:var(--text-muted)">No takeovers yet.</div>';
+    }
+  } catch(e) { console.error(e); }
+};
+
+// ==========================================
+// CONTROLS & FLIGHT ENGINE
+// ==========================================
+let yaw = 0, pitch = 0, locked = false, started = false, overview = false, touch = false;
+const keys = {}, pos = new THREE.Vector3(0, 1.65, 23), ray = new THREE.Raycaster(), stickV = { x: 0, y: 0 };
+const tip = $('tip');
+
+function toggleOverview() {
+  overview = !overview;
+  ceiling.visible = !overview;
+  strips.forEach(s => s.visible = !overview);
+  $('ov-btn').classList.toggle('active', overview);
+  showToast(overview ? 'Aerial Overview Camera active' : 'Ground Navigation active');
+}
+$('ov-btn').onclick = (e) => { e.stopPropagation(); toggleOverview(); };
+
+$('lock-btn').onclick = (e) => {
+  e.stopPropagation();
+  if (!touch) renderer.domElement.requestPointerLock();
+};
+
+function beginGallery() {
+  started = true;
+  $('start').style.display = 'none';
+  $('hud').style.display = 'block';
+}
+$('go').onclick = () => {
+  beginGallery();
+  if (!touch) renderer.domElement.requestPointerLock();
+};
+
+addEventListener('touchstart', () => {
+  touch = true;
+  $('hud').textContent = 'Drag left to move · drag right to look · tap frames to inspect';
+  $('cross').style.display = 'none';
+}, { once: true, passive: true });
+
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === renderer.domElement;
+  $('lock-btn').style.background = locked ? 'rgba(122, 60, 255, 0.5)' : 'rgba(255,255,255,0.08)';
+});
+
+addEventListener('mousemove', e => {
+  if (!locked) return;
+  yaw -= e.movementX * 0.0022;
+  pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * 0.0022));
+});
+
+addEventListener('keydown', e => {
+  keys[e.code] = 1;
+  if (e.code === 'KeyO' && started) toggleOverview();
+  if (e.code === 'KeyF') document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+  if (e.code === 'Escape') panel.style.display = 'none';
+});
+addEventListener('keyup', e => keys[e.code] = 0);
+
+function pick(nx, ny) {
+  ray.setFromCamera({ x: nx, y: ny }, overview ? ov : cam);
+  const h = ray.intersectObjects(picks)[0];
+  if (h && h.distance < (overview ? 120 : 34)) {
+    showSpaceDetail(h.object.userData.f);
+    return true;
+  }
+  return false;
+}
+
+renderer.domElement.addEventListener('click', e => {
+  if (touch) return;
+  if (locked) {
+    pick(0, 0);
+  } else if (!e.target.closest('#room-bar') && !e.target.closest('#cards-dock') && !e.target.closest('#panel') && !e.target.closest('.modal-overlay')) {
+    renderer.domElement.requestPointerLock();
+  }
+});
+
+// Touch Navigation
+let tl = null, tr = null;
+const stick = $('stick');
+
+addEventListener('touchstart', e => {
+  for (const t of e.changedTouches) {
+    if (!started || e.target.closest('#cards-dock') || e.target.closest('#room-bar') || e.target.closest('#panel') || e.target.closest('.modal-overlay')) return;
+    if (t.clientX < innerWidth * 0.4 && !tl) {
+      tl = { id: t.identifier, x: t.clientX, y: t.clientY };
+      stick.style.display = 'block'; stick.style.left = t.clientX - 45 + 'px'; stick.style.top = t.clientY - 45 + 'px';
+    } else if (!tr) {
+      tr = { id: t.identifier, x: t.clientX, y: t.clientY, sx: t.clientX, sy: t.clientY, t: Date.now() };
+    }
+  }
+}, { passive: true });
+
+addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) {
+    if (tl && t.identifier === tl.id) {
+      let dx = (t.clientX - tl.x) / 45, dy = (t.clientY - tl.y) / 45, m = Math.hypot(dx, dy);
+      if (m > 1) { dx /= m; dy /= m; }
+      stickV.x = dx; stickV.y = dy;
+      stick.firstElementChild.style.transform = `translate(${dx * 30}px,${dy * 30}px)`;
+    } else if (tr && t.identifier === tr.id) {
+      yaw -= (t.clientX - tr.x) * 0.005;
+      pitch = Math.max(-1.5, Math.min(1.5, pitch - (t.clientY - tr.y) * 0.005));
+      tr.x = t.clientX; tr.y = t.clientY;
+    }
+  }
+}, { passive: true });
+
+addEventListener('touchend', e => {
+  for (const t of e.changedTouches) {
+    if (tl && t.identifier === tl.id) {
+      tl = null; stickV.x = stickV.y = 0; stick.style.display = 'none'; stick.firstElementChild.style.transform = '';
+    } else if (tr && t.identifier === tr.id) {
+      if (Date.now() - tr.t < 250 && Math.hypot(t.clientX - tr.sx, t.clientY - tr.sy) < 10 && !e.target.closest('#panel') && !e.target.closest('#cards-dock') && !e.target.closest('#room-bar') && !e.target.closest('.modal-overlay')) {
+        pick(t.clientX / innerWidth * 2 - 1, -(t.clientY / innerHeight) * 2 + 1);
+      }
+      tr = null;
+    }
+  }
+}, { passive: true });
+
+// ==========================================
+// RENDER & ANIMATION LOOP
+// ==========================================
+const clock = new THREE.Clock();
+let hov = null;
+
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  if (flyTarget) {
+    flyProgress += dt / flyDuration;
+    const t = Math.min(1, flyProgress);
+    const ease = t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t; // easeInOutQuad
+    pos.x = flyStart.x + (flyTarget.x - flyStart.x) * ease;
+    pos.y = flyStart.y + (flyTarget.y - flyStart.y) * ease;
+    pos.z = flyStart.z + (flyTarget.z - flyStart.z) * ease;
+
+    let dy = flyTarget.yaw - flyStart.yaw;
+    while (dy > Math.PI) dy -= Math.PI * 2;
+    while (dy < -Math.PI) dy += Math.PI * 2;
+    yaw = flyStart.yaw + dy * ease;
+    pitch = flyStart.pitch + (flyTarget.pitch - flyStart.pitch) * ease;
+
+    if (flyProgress >= 1) {
+      showSpaceDetail(flyTarget.frame);
+      if (hov) hov.userData.border.visible = false;
+      hov = flyTarget.frame.mesh;
+      hov.userData.border.visible = true;
+      flyTarget = null;
+    }
+  } else if (started && !overview) {
+    let fx = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stickV.y;
+    let sx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stickV.x;
+    const m = Math.hypot(fx, sx);
+    if (m > 1) { fx /= m; sx /= m; }
+    const sp = (keys.ControlLeft ? 26 : 12) * dt, sn = Math.sin(yaw), cs = Math.cos(yaw);
+    const cp = Math.cos(pitch), vy = (keys.Space || keys.KeyE ? 1 : 0) - (keys.ShiftLeft || keys.KeyQ ? 1 : 0);
+    pos.x += (-sn * cp * fx + cs * sx) * sp;
+    pos.z += (-cs * cp * fx - sn * sx) * sp;
+    pos.y = Math.max(0.5, Math.min(H - 0.5, pos.y + (Math.sin(pitch) * fx + vy) * sp));
+    pos.x = Math.max(-25.1, Math.min(25.1, pos.x));
+    pos.z = Math.max(-25.1, Math.min(25.1, pos.z));
+    const dx = pos.x, dz = pos.z + 1, d = Math.hypot(dx, dz);
+    if (d < 1.5 && pos.y < 2.6) {
+      pos.x = dx / (d || 1) * 1.5;
+      pos.z = dz / (d || 1) * 1.5 - 1;
+    }
+  }
+
+  cam.position.copy(pos);
+  cam.rotation.set(pitch, yaw, 0);
+
+  if (locked && !overview && !flyTarget) {
+    ray.setFromCamera({ x: 0, y: 0 }, cam);
+    const h = ray.intersectObjects(picks)[0];
+    const o = h && h.distance < 34 ? h.object : null;
+    if (o !== hov) {
+      if (hov) hov.userData.border.visible = false;
+      hov = o;
+      if (o) {
+        o.userData.border.visible = true;
+        const f = o.userData.f;
+        tip.textContent = f.status === 'occupied' ? `Space #${f.number} · ${f.currentOwnerName} (${fmt(f.currentPrice)})` : `Space #${f.number} · Available (Starting ₹25)`;
+      }
+      tip.style.display = o ? 'block' : 'none';
+    }
+  } else if (hov && !flyTarget) {
+    hov.userData.border.visible = false;
+    hov = null;
+    tip.style.display = 'none';
+  }
+
+  if (overview) {
+    ov.position.set(0, 58, 42);
+    ov.lookAt(0, 1, 0);
+  }
+
+  knot.rotation.y += dt * 0.4;
+  renderer.render(scene, overview ? ov : cam);
+}
+
+// ==========================================
+// INITIAL BOOTSTRAP
+// ==========================================
+async function init() {
+  await loadCurrentUser();
+  try {
+    const res = await fetch('/api/spaces', {
+      headers: authToken ? { Authorization: `Bearer ${authToken}` } : {}
+    });
+    if (!res.ok) throw new Error('Failed to fetch gallery spaces');
+    const spaces = await res.json();
+    buildGalleryFrames(spaces);
+    setupSSE();
+    loop();
+  } catch (err) {
+    console.error('Boot error:', err);
+    showToast('Connecting in offline standalone mode...');
+  }
+}
+
+init();
+
+})();
+</script>
+</body>
+</html>

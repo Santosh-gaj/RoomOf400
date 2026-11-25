@@ -1,0 +1,12 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // The Express server verifies Firebase ID tokens and accesses Firestore with
+    // the Admin SDK. The browser uses the server API, so direct client access is
+    // unnecessary and would expose owner IDs and private profile fields.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

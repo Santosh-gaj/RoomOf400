@@ -1,0 +1,31 @@
+{
+  "name": "room400",
+  "version": "1.0.0",
+  "description": "400Wall — Multi-User 3D Digital Gallery with Real-Time Takeovers & Independent Bidding",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test_integration.js",
+    "reset": "node reset_gallery.js"
+  },
+  "keywords": [
+    "3d",
+    "threejs",
+    "gallery",
+    "razorpay",
+    "realtime",
+    "multiplayer",
+    "bidding"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "firebase-admin": "^14.5.1",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.5.0",
+    "razorpay": "^2.9.8",
+    "uuid": "^14.0.3"
+  }
+}

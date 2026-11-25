@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+*firebase-adminsdk*.json
+node_modules/
+data/
+data-backup-before-firestore-*/
+data-backup-before-fresh-hosting-*/
+uploads/

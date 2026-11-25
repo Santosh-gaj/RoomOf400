@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>400wall — Edition 001</title>
+<style>
+:root{
+  --ink:#14141a;
+  --paper:#f4f4f6;
+  --accent:#7a3cff;
+  --gold:#c9a24a;
+  --card-bg:rgba(22, 26, 38, 0.88);
+  --card-border:rgba(201, 162, 74, 0.35);
+  box-sizing:border-box;
+}
+*{box-sizing:inherit}
+html,body{height:100%;margin:0;background:#050818;font-family:"Helvetica Neue",Arial,sans-serif;overflow:hidden;touch-action:none;color:#fff}
+canvas{display:block;width:100%;height:100%}
+
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.5);pointer-events:none;z-index:15}
+#tip{position:fixed;left:50%;top:calc(50% + 24px);transform:translateX(-50%);font-size:13px;color:#fff;background:rgba(20,20,26,.85);border:1px solid rgba(201,162,74,.4);padding:5px 12px;border-radius:6px;display:none;pointer-events:none;white-space:nowrap;z-index:15;box-shadow:0 4px 15px rgba(0,0,0,.5)}
+
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,12,20,.78);color:#fff;text-align:center;padding:24px;z-index:50;backdrop-filter:blur(8px)}
+#start div{max-width:440px;background:rgba(20,24,36,.85);border:1px solid rgba(201,162,74,.4);padding:32px 28px;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+#start h1{font-size:32px;margin:0 0 8px;font-weight:700;letter-spacing:-.01em;color:#fff}
+#start p{margin:8px 0;line-height:1.5;color:#d8d8e6;font-size:14px}
+button{font:inherit;cursor:pointer}
+#go{margin-top:18px;background:var(--accent);color:#fff;border:0;border-radius:6px;padding:12px 32px;font-weight:600;font-size:15px;box-shadow:0 4px 16px rgba(122,60,255,.4);transition:transform .15s ease}
+#go:hover{transform:scale(1.03)}
+
+/* Top Room Bar */
+#room-bar{
+  position:fixed;top:12px;left:12px;right:12px;
+  display:none;align-items:center;justify-content:space-between;
+  background:rgba(16,20,32,.85);
+  backdrop-filter:blur(10px);
+  border:1px solid var(--card-border);
+  padding:8px 16px;border-radius:10px;z-index:20;
+  box-shadow:0 6px 25px rgba(0,0,0,.45);
+}
+.room-title{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600}
+.room-title .badge{background:rgba(201,162,74,.2);border:1px solid rgba(201,162,74,.5);color:#f2cc76;padding:2px 8px;border-radius:4px;font-size:12px}
+.room-filters{display:flex;align-items:center;gap:6px;overflow-x:auto}
+.filter-btn{
+  background:rgba(255,255,255,.08);color:#d0d4e4;border:1px solid transparent;
+  padding:4px 11px;border-radius:6px;font-size:12px;font-weight:500;transition:all .15s ease;white-space:nowrap;
+}
+.filter-btn:hover{background:rgba(255,255,255,.16);color:#fff}
+.filter-btn.active{background:var(--accent);color:#fff;border-color:rgba(255,255,255,.3)}
+.room-actions{display:flex;align-items:center;gap:8px}
+.action-btn{
+  background:rgba(201,162,74,.22);color:#fae19c;border:1px solid rgba(201,162,74,.4);
+  padding:5px 12px;border-radius:6px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:4px;
+}
+.action-btn:hover{background:rgba(201,162,74,.35);color:#fff}
+
+/* Available Space Cards Bottom Drawer */
+#cards-dock{
+  position:fixed;bottom:12px;left:12px;right:12px;
+  display:none;flex-direction:column;gap:8px;z-index:20;
+  transition:transform .3s ease;
+}
+#cards-dock.minimized .cards-scroll{display:none}
+.dock-header{
+  display:flex;align-items:center;justify-content:space-between;
+  background:rgba(14,17,26,.82);backdrop-filter:blur(10px);
+  border:1px solid var(--card-border);padding:6px 14px;border-radius:8px;font-size:12.5px;
+}
+.dock-title{display:flex;align-items:center;gap:8px;font-weight:600;color:#f0f2fa}
+.dock-title span{color:var(--gold)}
+.toggle-btn{background:none;border:0;color:#c0c6dc;font-size:12px;display:flex;align-items:center;gap:4px;padding:2px 6px;border-radius:4px}
+.toggle-btn:hover{color:#fff;background:rgba(255,255,255,.1)}
+
+.cards-scroll{
+  display:flex;gap:12px;overflow-x:auto;padding-bottom:4px;scroll-behavior:smooth;
+  mask-image:linear-gradient(to right, black 95%, transparent 100%);
+}
+.space-card{
+  flex:0 0 200px;
+  background:var(--card-bg);
+  backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,.12);
+  border-radius:8px;padding:10px;
+  box-shadow:0 6px 20px rgba(0,0,0,.4);
+  cursor:pointer;transition:transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+  user-select:none;
+}
+.space-card:hover{
+  transform:translateY(-3px);
+  border-color:var(--gold);
+  box-shadow:0 8px 24px rgba(201,162,74,.3);
+}
+.card-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.space-num{font-weight:700;font-size:13.5px;color:#fff}
+.tier-tag{font-size:10px;padding:2px 6px;border-radius:4px;font-weight:600;text-transform:uppercase}
+.card-wall{font-size:11.5px;color:#a8adc2;margin-bottom:8px}
+.card-bot{display:flex;align-items:center;justify-content:space-between;margin-top:6px;border-top:1px solid rgba(255,255,255,.08);padding-top:6px}
+.card-price{font-size:13px;font-weight:700;color:#ffd875}
+.view-btn{
+  background:var(--accent);color:#fff;border:0;border-radius:4px;padding:4px 8px;font-size:11px;font-weight:600;
+}
+.view-btn:hover{filter:brightness(1.15)}
+
+/* Detail Panel */
+#panel{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:min(320px,calc(100% - 32px));background:var(--paper);color:var(--ink);border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.6);display:none;overflow:hidden;z-index:30}
+#panel img{width:100%;display:block;aspect-ratio:4/3;object-fit:cover;background:#ccc}
+#pb{padding:14px 16px 16px}
+#pb h2{margin:0 0 2px;font-size:18px}
+#pb dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:10px 0 0;font-size:13px}
+#pb dt{color:#6a6a76}#pb dd{margin:0}
+#buy{margin-top:12px;width:100%;background:var(--accent);color:#fff;border:0;border-radius:4px;padding:10px;font-weight:600}
+#x{position:absolute;top:8px;right:8px;background:rgba(20,20,26,.7);color:#fff;border:0;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center}
+
+/* Floating Flight HUD */
+#hud{
+  position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));
+  transform:translateX(-50%);font-size:11.5px;color:#d8dbe8;background:rgba(18,22,34,.75);
+  border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(8px);
+  padding:5px 12px;border-radius:20px;display:none;z-index:15;pointer-events:none;white-space:nowrap;
+}
+
+#stick{position:fixed;width:90px;height:90px;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:rgba(20,20,26,.2);display:none;pointer-events:none;z-index:25}
+#stick i{position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px;border-radius:50%;background:rgba(255,255,255,.8)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style></head><body>
+
+<div id="cross"></div>
+<div id="tip"></div>
+
+<!-- Top Room Bar -->
+<div id="room-bar">
+  <div class="room-title">
+    <span>Room 400</span>
+    <span class="badge" id="avail-badge">Loading spaces...</span>
+  </div>
+  <div class="room-filters">
+    <button class="filter-btn active" data-wall="all">All Walls</button>
+    <button class="filter-btn" data-wall="Front wall">Front Wall</button>
+    <button class="filter-btn" data-wall="Left wall">Left Wall</button>
+    <button class="filter-btn" data-wall="Right wall">Right Wall</button>
+    <button class="filter-btn" data-wall="Back wall">Back Wall</button>
+  </div>
+  <div class="room-actions">
+    <button class="action-btn" id="ov-btn" title="Toggle Aerial Overview (O)"><span>📷</span> Aerial View</button>
+    <button class="action-btn" id="lock-btn" title="Click canvas or press here to control camera with mouse"><span>🎮</span> Fly Mode</button>
+  </div>
+</div>
+
+<!-- Available Room Space Cards Dock -->
+<div id="cards-dock">
+  <div class="dock-header">
+    <div class="dock-title">
+      <span>✦</span> Available Room Spaces <span id="dock-counter">(0)</span>
+      <span style="font-size:11px;color:#9ca2b8;margin-left:8px">Click any card to fly to that wall space</span>
+    </div>
+    <button class="toggle-btn" id="dock-toggle"><span>▼</span> Minimize Cards</button>
+  </div>
+  <div class="cards-scroll" id="cards-scroll"></div>
+</div>
+
+<div id="hud">WASD glide · Space/Shift elevation · Click to view space · O overview</div>
+<div id="stick"><i></i></div>
+
+<div id="start"><div>
+<h1>400wall</h1>
+<p>Edition 001 · 400 limited frames, 100 on each wall, ranked from #1 (most premium) to #400.</p>
+<p id="how">W A S D to move in the direction you look · Space / Shift to go up / down · Ctrl to sprint · click a frame · O for overview</p>
+<button id="go">Enter gallery room</button></div></div>
+
+<div id="panel"><button id="x" aria-label="Close">×</button><img id="pimg" alt=""><div id="pb"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+const W=52,D=52,H=11.5, fmt=n=>'₹'+n.toLocaleString('en-IN');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xe6e6ec);
+const cam=new THREE.PerspectiveCamera(70,1,.1,400);cam.rotation.order='YXZ';
+const ov=new THREE.PerspectiveCamera(55,1,.1,400);
+function resize(){renderer.setSize(innerWidth,innerHeight);cam.aspect=ov.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ov.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+
+// ---- room setup (original contemporary aesthetic)
+const std=(c,r=.9,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const box=(w,h,d,mat,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);scene.add(m);return m};
+const wallM=std(0xf1eee8,.95),trim=std(0xcfc8ba,.5,.2);
+const mc=document.createElement('canvas');mc.width=mc.height=512;{const g=mc.getContext('2d');g.fillStyle='#efede7';g.fillRect(0,0,512,512);g.lineCap='round';
+for(let i=0;i<26;i++){g.strokeStyle=`rgba(110,110,120,${.08+Math.random()*.16})`;g.lineWidth=.5+Math.random()*2;g.beginPath();let x=Math.random()*512,y=Math.random()*512;g.moveTo(x,y);for(let j=0;j<6;j++){x+=(Math.random()-.4)*130;y+=(Math.random()-.5)*130;g.lineTo(x,y)}g.stroke()}
+g.strokeStyle='rgba(201,162,74,.55)';g.lineWidth=2;g.strokeRect(0,0,512,512)}
+const mt=new THREE.CanvasTexture(mc);mt.wrapS=mt.wrapT=THREE.RepeatWrapping;mt.repeat.set(W/6,D/6);mt.encoding=THREE.sRGBEncoding;
+const floorM=new THREE.MeshStandardMaterial({map:mt,roughness:.15,metalness:.05});box(W,.3,D,floorM,0,-.15,0);
+
+box(.14,.01,D-1,std(0xc9a24a,.3,.8),0,.006,0);
+const ceilM=std(0xfafafa),ceiling=box(W,.3,D,ceilM,0,H+.15,0);
+box(W+.6,H,.3,wallM,0,H/2,-D/2-.15);box(W+.6,H,.3,wallM,0,H/2,D/2+.15);
+box(.3,H,D,wallM,-W/2-.15,H/2,0);box(.3,H,D,wallM,W/2+.15,H/2,0);
+box(W,.18,.06,trim,0,.09,-D/2+.03);box(W,.18,.06,trim,0,.09,D/2-.03);
+box(.06,.18,D,trim,-W/2+.03,.09,0);box(.06,.18,D,trim,W/2-.03,.09,0);
+box(W-2,H-.8,.06,wallM,0,H/2,-D/2+.03);
+const glow=new THREE.MeshBasicMaterial({color:0xffffff}),strips=[];
+for(let i=-2;i<=2;i++)strips.push(box(.12,.04,D-2,glow,i*9,H-.02,0));
+const amb=new THREE.AmbientLight(0xffffff,.5);scene.add(amb);
+scene.add(new THREE.HemisphereLight(0xffffff,0x666677,.35));
+const dl=new THREE.DirectionalLight(0xffffff,.3);dl.position.set(0,H,8);scene.add(dl);
+[-18,-9,0,9,18].forEach(x=>{const s=new THREE.SpotLight(0xffe9c4,1.1,36,.6,.6);s.position.set(x,H-.2,-10);s.target.position.set(x,5.4,-D/2);scene.add(s,s.target)});
+[-1,1].forEach(sx=>[-18,-6,6,18].forEach(z=>{const p=new THREE.PointLight(0xffffff,.4,22);p.position.set(sx*23,6,z);scene.add(p)}));
+[-16,-5,5,16].forEach(x=>{const p=new THREE.PointLight(0xffffff,.4,22);p.position.set(x,6,21);scene.add(p)});
+const pl=new THREE.Mesh(new THREE.CylinderGeometry(.9,1,.6,32),std(0xeeeeee,.4));pl.position.set(0,.3,-1);scene.add(pl);
+const knot=new THREE.Mesh(new THREE.TorusKnotGeometry(.45,.14,120,16),std(0xd4a93c,.25,.9));knot.position.set(0,1.5,-1);scene.add(knot);
+
+// ---- premium details
+const gold=std(0xc9a24a,.3,.85);gold.emissive.setHex(0x2a1d05);
+const warm=new THREE.MeshBasicMaterial({color:0xffe2b0});
+[[W,.1,0,D/2-.05,1],[W,.1,0,-D/2+.05,1]].forEach(a=>{[H-.12,.24].forEach((y,i)=>box(W,i?.05:.14,.1,gold,0,y,a[3]))});
+[-1,1].forEach(sx=>[H-.12,.24].forEach((y,i)=>box(.1,i?.05:.14,D,gold,sx*(W/2-.05),y,0)));
+box(W-1,.05,.25,warm,0,H-.45,-D/2+.15);box(W-1,.05,.25,warm,0,H-.45,D/2-.15);
+box(.25,.05,D-1,warm,-W/2+.15,H-.45,0);box(.25,.05,D-1,warm,W/2-.15,H-.45,0);
+for(let i=-2;i<=2;i++)box(W,.1,.16,trim,0,H-.07,i*10);
+const carpM=std(0xd8d0bf,.95);box(5,.008,D-8,carpM,0,.004,0);
+box(.14,.01,D-8,gold,-2.3,.006,0);box(.14,.01,D-8,gold,2.3,.006,0);box(W-1,.01,.14,gold,0,.006,-1);
+[[2.6,.07,2.4],[1.7,.06,2.9]].forEach(([r,t,d])=>{const m=new THREE.Mesh(new THREE.TorusGeometry(r,t,10,64),gold);m.rotation.x=Math.PI/2;m.position.set(0,H-d,-1);scene.add(m);
+ for(let i=0;i<12;i++){const a=i/12*6.283,b=new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),warm);b.position.set(Math.cos(a)*r,H-d-.12,-1+Math.sin(a)*r);scene.add(b)}});
+{const rod=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,2.4,8),gold);rod.position.set(0,H-1.2,-1);scene.add(rod);
+ const cl=new THREE.PointLight(0xffe2b0,.7,30);cl.position.set(0,H-3.4,-1);scene.add(cl)}
+
+// ---- contemporary look
+function tex(w,h,draw,rep){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep[0],rep[1]);t.encoding=THREE.sRGBEncoding;return t}
+floorM.map=tex(512,512,g=>{g.fillStyle='#d9d3c8';g.fillRect(0,0,512,512);const cols=['#f4f1ea','#b9b2a5','#8d857a','#c9a98a','#6e6a64','#e8e2d6'];
+ for(let i=0;i<420;i++){g.fillStyle=cols[(Math.random()*6)|0];g.beginPath();const x=Math.random()*512,y=Math.random()*512,r=1.5+Math.random()*5;for(let k=0;k<6;k++){const a=k/6*6.283+Math.random(),rr=r*(.6+Math.random()*.6);g.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}g.fill()}},[W/5,D/5]);
+floorM.roughness=.22;floorM.metalness=.05;floorM.needsUpdate=true;
+
+// night sky: stars, moon, clouds below the floating room
+scene.background.setHex(0x050818);
+const sk=document.createElement('canvas');sk.width=1024;sk.height=512;{const g=sk.getContext('2d'),gr=g.createLinearGradient(0,0,0,512);gr.addColorStop(0,'#02030c');gr.addColorStop(.55,'#0b1233');gr.addColorStop(1,'#26305f');g.fillStyle=gr;g.fillRect(0,0,1024,512);
+ for(let i=0;i<1100;i++){g.fillStyle=`rgba(255,255,255,${.2+Math.random()*.8})`;const r=Math.random()<.05?2:1;g.fillRect(Math.random()*1024,Math.random()*440,r,r)}}
+const sky=new THREE.Mesh(new THREE.SphereGeometry(300,32,16),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sk),side:THREE.BackSide,depthWrite:false}));sky.renderOrder=-1;scene.add(sky);
+const moon=new THREE.Mesh(new THREE.SphereGeometry(10,24,16),new THREE.MeshBasicMaterial({color:0xfff6dc}));moon.position.set(-90,115,-130);scene.add(moon);
+const halo=new THREE.Mesh(new THREE.SphereGeometry(17,24,16),new THREE.MeshBasicMaterial({color:0xbfd0ff,transparent:true,opacity:.14,depthWrite:false}));halo.position.copy(moon.position);scene.add(halo);
+for(let i=0;i<45;i++){const a=Math.random()*6.283,d=45+Math.random()*110,c=new THREE.Mesh(new THREE.SphereGeometry(8+Math.random()*12,12,8),new THREE.MeshBasicMaterial({color:0x56679e,transparent:true,opacity:.32,depthWrite:false}));c.scale.y=.35;c.position.set(Math.cos(a)*d,-10-Math.random()*16,Math.sin(a)*d);scene.add(c)}
+
+// night room materials
+amb.color.setHex(0x8fa8ff);amb.intensity=.3;
+wallM.color.setHex(0x2b3040);wallM.roughness=.9;
+floorM.color.setHex(0x6b7285);floorM.roughness=.15;floorM.needsUpdate=true;
+ceilM.color.setHex(0x9fb4ff);ceilM.transparent=true;ceilM.opacity=.1;ceilM.depthWrite=false;ceilM.needsUpdate=true;
+trim.color.setHex(0x0e0f14);
+gold.color.setHex(0x1a1d27);gold.emissive.setHex(0x1b2a55);gold.roughness=.4;gold.metalness=.6;
+glow.color.setHex(0xdfeaff);warm.color.setHex(0x9ab8ff);carpM.color.setHex(0x1c2233);
+scene.traverse(o=>{if(o.isSpotLight)o.intensity=1.8;if(o.isDirectionalLight){o.intensity=.3;o.color.setHex(0xaabfff)}if(o.isHemisphereLight)o.intensity=.25});
+
+// ---- data + textures
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const owners=['Aarav M.','Isha R.','Kabir S.','Meera D.','Rohan P.','Tanvi K.','Dev A.','Anika J.'];
+const titles=['Monsoon Grid','Neon Atrium','Quiet Signal','Saffron Static','Paper Lanterns','Blue Hour','Recursion','Mill Town'];
+function art(c,w,h,hue){const g=c.getContext('2d');const gr=g.createLinearGradient(0,0,w,h);
+ gr.addColorStop(0,`hsl(${hue},85%,55%)`);gr.addColorStop(1,`hsl(${(hue+70)%360},90%,50%)`);g.fillStyle=gr;g.fillRect(0,0,w,h);
+ for(let i=0;i<7;i++){g.fillStyle=`hsla(${(hue+rnd()*200)%360},85%,${40+rnd()*35}%,.85)`;g.fillRect(rnd()*w*.7,rnd()*h*.7,w*(.1+rnd()*.3),h*(.08+rnd()*.25))}}
+
+function texFor(f){const w=240,h=180,q=f.n>40?.5:1,c=document.createElement('canvas');c.width=w*q;c.height=h*q;const g=c.getContext('2d');g.scale(q,q);
+ if(f.owner){art(c,w,h,f.hue)}else{g.fillStyle='#ebebef';g.fillRect(0,0,w,h);g.strokeStyle='#b9b9c4';g.setLineDash([6,5]);g.strokeRect(10,10,w-20,h-20);g.setLineDash([]);
+  g.fillStyle=f.tc;g.fillRect(10,10,w-20,9);
+  g.fillStyle='#4a4a58';g.textAlign='center';g.font='bold 34px Arial';g.fillText('#'+f.n,w/2,h/2-8);g.font='22px Arial';g.fillText(fmt(f.price),w/2,h/2+24);g.font='13px Arial';g.fillText(f.tier+' · Available',w/2,h/2+50)}
+ const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t}
+
+const frames=[],picks=[];
+const tiers=[[3,'Masterpiece',0xe0b84a,.85,.3,.18],[10,'Gold',0xd4a93c,.8,.3,.14],[60,'Platinum',0xc9ced8,.7,.3,.12],[180,'Bronze',0xa0693a,.5,.45,.1],[400,'Standard',0x55555f,.4,.5,.08]];
+const tierMat=tiers.map(t=>std(t[2],t[4],t[3]));
+
+function addFrame(s,r,w,h,price){
+ const ti=tiers.findIndex(t=>r<=t[0]),T=tiers[ti],sold=rnd()<.16;
+ const f={wall:s.wall,n:r,price,w,h,tier:T[1],tc:'#'+T[2].toString(16).padStart(6,'0'),owner:sold?owners[(rnd()*8)|0]:null,title:sold?titles[(rnd()*8)|0]:null,hue:rnd()*360,date:'2026-0'+(1+((rnd()*9)|0))+'-'+(10+((rnd()*18)|0)),slot:s};
+ const g=new THREE.Group();g.position.set(s.x,s.y,s.z);g.rotation.y=s.ry;
+ const bd=T[5]*2,b=new THREE.Mesh(new THREE.BoxGeometry(w+bd,h+bd,.08+T[5]*.5),tierMat[ti].clone());b.position.z=.04;b.visible=false;g.add(b);
+ const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:texFor(f)}));p.position.z=.14;p.userData.f=f;p.userData.border=b;g.add(p);
+ scene.add(g);f.mesh=p;frames.push(f);picks.push(p)}
+
+// 100 frames per wall
+const slots=[],cl=i=>(i-9.5)*2.4;
+[9.4,7.4,5.4,3.4,1.4].forEach(y=>{const dy=Math.abs(y-5.4)*.8;for(let c=0;c<20;c++){const z=cl(c),x=cl(c);
+ slots.push({wall:'Front wall',x,y,z:-D/2+.1,ry:0,k:Math.abs(x)*.15+dy});
+ slots.push({wall:'Left wall',x:-W/2+.05,y,z,ry:Math.PI/2,k:z+D/2+dy});
+ slots.push({wall:'Right wall',x:W/2-.05,y,z,ry:-Math.PI/2,k:z+D/2+dy});
+ slots.push({wall:'Back wall',x,y,z:D/2-.05,ry:Math.PI,k:D+Math.abs(x)*.15+dy})}});
+slots.sort((a,b)=>a.k-b.k).forEach((s,i)=>{const r=i+1;
+ addFrame(s,r,1.8,1.35,Math.round((499+24501*Math.pow((400-r)/399,4))/10)*10)});
+
+// ---- UI Elements
+const $=id=>document.getElementById(id),panel=$('panel'),tip=$('tip');
+const roomBar=$('room-bar'),cardsDock=$('cards-dock'),cardsScroll=$('cards-scroll');
+
+function show(f){
+ const c=f.mesh.material.map.image;$('pimg').src=c.toDataURL();
+ $('pb').innerHTML=f.owner?
+  `<h2>${f.title}</h2><div>by ${f.owner}</div><dl><dt>Edition</dt><dd>001</dd><dt>Wall</dt><dd>${f.wall}</dd><dt>Rank</dt><dd>#${f.n} of 400</dd><dt>Tier</dt><dd>${f.tier}</dd><dt>Price paid</dt><dd>${fmt(f.price)}</dd><dt>Purchased</dt><dd>${f.date}</dd></dl>`:
+  `<h2>Available Space</h2><div>${f.wall}</div><dl><dt>Edition</dt><dd>001</dd><dt>Space Rank</dt><dd>#${f.n} of 400</dd><dt>Tier</dt><dd>${f.tier}</dd><dt>Price</dt><dd>${fmt(f.price)}</dd></dl><button id="buy">Purchase this space</button>`;
+ const b=$('buy');if(b)b.onclick=()=>{b.textContent='Checkout opens in Phase 4';b.disabled=true};
+ panel.style.display='block'}
+$('x').onclick=()=>panel.style.display='none';
+
+// ---- Smooth Flight Navigation to a Frame
+let flyTarget=null,flyStart=null,flyDuration=0,flyProgress=1;
+function flyToFrame(f){
+  panel.style.display='none';
+  const s=f.slot;
+  let tx=s.x,ty=s.y,tz=s.z,tyaw=s.ry,tpitch=0;
+  const dist=3.8;
+  if(Math.abs(s.ry)<0.1){tz+=dist;tyaw=0}
+  else if(Math.abs(s.ry-Math.PI)<0.1){tz-=dist;tyaw=Math.PI}
+  else if(Math.abs(s.ry-Math.PI/2)<0.1){tx+=dist;tyaw=Math.PI/2}
+  else if(Math.abs(s.ry+Math.PI/2)<0.1){tx-=dist;tyaw=-Math.PI/2}
+
+  flyStart={x:pos.x,y:pos.y,z:pos.z,yaw:yaw,pitch:pitch};
+  flyTarget={x:tx,y:ty,z:tz,yaw:tyaw,pitch:tpitch,frame:f};
+  flyDuration=0.75;
+  flyProgress=0;
+}
+
+// ---- Populate Available Space Cards
+let currentWallFilter='all';
+function renderAvailableCards(){
+  cardsScroll.innerHTML='';
+  const available=frames.filter(f=>!f.owner);
+  const filtered=currentWallFilter==='all'?available:available.filter(f=>f.wall===currentWallFilter);
+
+  $('avail-badge').textContent=`${available.length} / 400 Spaces Available`;
+  $('dock-counter').textContent=`(${filtered.length} in ${currentWallFilter==='all'?'All Walls':currentWallFilter})`;
+
+  filtered.forEach(f=>{
+    const card=document.createElement('div');
+    card.className='space-card';
+    card.innerHTML=`
+      <div class="card-top">
+        <span class="space-num">Space #${f.n}</span>
+        <span class="tier-tag" style="background:${f.tc}33;color:${f.tc};border:1px solid ${f.tc}88">${f.tier}</span>
+      </div>
+      <div class="card-wall">${f.wall}</div>
+      <div class="card-bot">
+        <span class="card-price">${fmt(f.price)}</span>
+        <button class="view-btn">View in Room</button>
+      </div>
+    `;
+    card.onclick=(e)=>{
+      e.stopPropagation();
+      flyToFrame(f);
+    };
+    cardsScroll.appendChild(card);
+  });
+}
+
+// Filter buttons
+document.querySelectorAll('.filter-btn').forEach(btn=>{
+  btn.onclick=(e)=>{
+    e.stopPropagation();
+    document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentWallFilter=btn.dataset.wall;
+    renderAvailableCards();
+  };
+});
+
+// Toggle cards drawer
+let dockMinimized=false;
+$('dock-toggle').onclick=(e)=>{
+  e.stopPropagation();
+  dockMinimized=!dockMinimized;
+  cardsDock.classList.toggle('minimized',dockMinimized);
+  $('dock-toggle').innerHTML=dockMinimized?'<span>▲</span> Show Cards':'<span>▼</span> Minimize Cards';
+};
+
+$('ov-btn').onclick=(e)=>{e.stopPropagation();toggleOv()};
+$('lock-btn').onclick=(e)=>{e.stopPropagation();if(!touch)renderer.domElement.requestPointerLock()};
+
+// ---- Controls
+let yaw=0,pitch=0,locked=false,started=false,overview=false,touch=false;
+const keys={},pos=new THREE.Vector3(0,1.65,23),ray=new THREE.Raycaster(),stickV={x:0,y:0};
+
+function begin(){
+  started=true;
+  $('start').style.display='none';
+  $('hud').style.display='block';
+  roomBar.style.display='flex';
+  cardsDock.style.display='flex';
+  renderAvailableCards();
+}
+
+$('go').onclick=()=>{
+  begin();
+  if(!touch)renderer.domElement.requestPointerLock();
+};
+
+addEventListener('touchstart',()=>{
+  touch=true;
+  $('how').textContent='Left side: move · right side: look · tap cards or frames';
+  $('hud').textContent='Drag to move & look · tap cards to fly to space';
+  $('cross').style.display='none';
+},{once:true,passive:true});
+
+document.addEventListener('pointerlockchange',()=>{
+  locked=document.pointerLockElement===renderer.domElement;
+  $('lock-btn').style.background=locked?'rgba(122,60,255,.4)':'rgba(201,162,74,.22)';
+});
+
+addEventListener('mousemove',e=>{
+  if(!locked)return;
+  yaw-=e.movementX*.0022;
+  pitch=Math.max(-1.5,Math.min(1.5,pitch-e.movementY*.0022));
+});
+
+addEventListener('keydown',e=>{
+  keys[e.code]=1;
+  if(e.code==='KeyO'&&started)toggleOv();
+  if(e.code==='KeyF')document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
+  if(e.code==='Escape')panel.style.display='none';
+});
+addEventListener('keyup',e=>keys[e.code]=0);
+
+function toggleOv(){
+  overview=!overview;
+  ceiling.visible=!overview;
+  strips.forEach(s=>s.visible=!overview);
+  $('ov-btn').classList.toggle('active',overview);
+}
+
+function pick(nx,ny){
+  ray.setFromCamera({x:nx,y:ny},overview?ov:cam);
+  const h=ray.intersectObjects(picks)[0];
+  if(h&&h.distance<(overview?120:34)){
+    show(h.object.userData.f);
+    return true;
+  }
+  return false;
+}
+
+renderer.domElement.addEventListener('click',e=>{
+  if(touch)return;
+  if(locked){
+    pick(0,0);
+  }else if(!e.target.closest('#room-bar')&&!e.target.closest('#cards-dock')&&!e.target.closest('#panel')){
+    // Re-lock mouse when clicking canvas
+    renderer.domElement.requestPointerLock();
+  }
+});
+
+// Touch handling
+let tl=null,tr=null;const stick=$('stick');
+addEventListener('touchstart',e=>{
+  for(const t of e.changedTouches){
+    if(!started||e.target.closest('#cards-dock')||e.target.closest('#room-bar')||e.target.closest('#panel'))return;
+    if(t.clientX<innerWidth*.4&&!tl){
+      tl={id:t.identifier,x:t.clientX,y:t.clientY};
+      stick.style.display='block';stick.style.left=t.clientX-45+'px';stick.style.top=t.clientY-45+'px';
+    }else if(!tr){
+      tr={id:t.identifier,x:t.clientX,y:t.clientY,sx:t.clientX,sy:t.clientY,t:Date.now()};
+    }
+  }
+},{passive:true});
+
+addEventListener('touchmove',e=>{
+  for(const t of e.changedTouches){
+    if(tl&&t.identifier===tl.id){
+      let dx=(t.clientX-tl.x)/45,dy=(t.clientY-tl.y)/45,m=Math.hypot(dx,dy);
+      if(m>1){dx/=m;dy/=m}
+      stickV.x=dx;stickV.y=dy;
+      stick.firstElementChild.style.transform=`translate(${dx*30}px,${dy*30}px)`;
+    }else if(tr&&t.identifier===tr.id){
+      yaw-=(t.clientX-tr.x)*.005;
+      pitch=Math.max(-1.5,Math.min(1.5,pitch-(t.clientY-tr.y)*.005));
+      tr.x=t.clientX;tr.y=t.clientY;
+    }
+  }
+},{passive:true});
+
+addEventListener('touchend',e=>{
+  for(const t of e.changedTouches){
+    if(tl&&t.identifier===tl.id){
+      tl=null;stickV.x=stickV.y=0;stick.style.display='none';stick.firstElementChild.style.transform='';
+    }else if(tr&&t.identifier===tr.id){
+      if(Date.now()-tr.t<250&&Math.hypot(t.clientX-tr.sx,t.clientY-tr.sy)<10&&!e.target.closest('#panel')&&!e.target.closest('#cards-dock')&&!e.target.closest('#room-bar')){
+        pick(t.clientX/innerWidth*2-1,-(t.clientY/innerHeight)*2+1);
+      }
+      tr=null;
+    }
+  }
+},{passive:true});
+
+// ---- Render Loop
+const clock=new THREE.Clock();let hov=null;
+function loop(){
+  requestAnimationFrame(loop);
+  const dt=Math.min(clock.getDelta(),.05);
+
+  // Smooth Camera Flight to Selected Space
+  if(flyTarget){
+    flyProgress+=dt/flyDuration;
+    const t=Math.min(1,flyProgress);
+    const ease=t<.5?2*t*t:-1+(4-2*t)*t; // easeInOutQuad
+    pos.x=flyStart.x+(flyTarget.x-flyStart.x)*ease;
+    pos.y=flyStart.y+(flyTarget.y-flyStart.y)*ease;
+    pos.z=flyStart.z+(flyTarget.z-flyStart.z)*ease;
+
+    // Angle interpolation (shortest path)
+    let dy=flyTarget.yaw-flyStart.yaw;
+    while(dy>Math.PI)dy-=Math.PI*2;
+    while(dy<-Math.PI)dy+=Math.PI*2;
+    yaw=flyStart.yaw+dy*ease;
+    pitch=flyStart.pitch+(flyTarget.pitch-flyStart.pitch)*ease;
+
+    if(flyProgress>=1){
+      show(flyTarget.frame);
+      if(hov)hov.userData.border.visible=false;
+      hov=flyTarget.frame.mesh;
+      hov.userData.border.visible=true;
+      flyTarget=null;
+    }
+  } else if(started&&!overview){
+    let fx=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-stickV.y;
+    let sx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+stickV.x;
+    const m=Math.hypot(fx,sx);if(m>1){fx/=m;sx/=m}
+    const sp=(keys.ControlLeft?26:12)*dt,sn=Math.sin(yaw),cs=Math.cos(yaw);
+    const cp=Math.cos(pitch),vy=(keys.Space||keys.KeyE?1:0)-(keys.ShiftLeft||keys.KeyQ?1:0);
+    pos.x+=(-sn*cp*fx+cs*sx)*sp;pos.z+=(-cs*cp*fx-sn*sx)*sp;
+    pos.y=Math.max(.5,Math.min(H-.5,pos.y+(Math.sin(pitch)*fx+vy)*sp));
+    pos.x=Math.max(-25.1,Math.min(25.1,pos.x));pos.z=Math.max(-25.1,Math.min(25.1,pos.z));
+    {const dx=pos.x,dz=pos.z+1,d=Math.hypot(dx,dz);if(d<1.5&&pos.y<2.6){pos.x=dx/(d||1)*1.5;pos.z=dz/(d||1)*1.5-1}}
+  }
+
+  cam.position.copy(pos);cam.rotation.set(pitch,yaw,0);
+
+  if(locked&&!overview&&!flyTarget){
+    ray.setFromCamera({x:0,y:0},cam);
+    const h=ray.intersectObjects(picks)[0];
+    const o=h&&h.distance<34?h.object:null;
+    if(o!==hov){
+      if(hov)hov.userData.border.visible=false;
+      hov=o;
+      if(o){
+        o.userData.border.visible=true;
+        const f=o.userData.f;
+        tip.textContent=f.owner?`${f.title} — ${f.owner}`:`Available · ${fmt(f.price)}`;
+      }
+      tip.style.display=o?'block':'none';
+    }
+  }else if(hov&&!flyTarget){
+    hov.userData.border.visible=false;hov=null;tip.style.display='none';
+  }
+
+  if(overview){ov.position.set(0,58,42);ov.lookAt(0,1,0)}
+  knot.rotation.y+=dt*.4;
+  renderer.render(scene,overview?ov:cam);
+}
+loop();
+})();
+</script></body></html>
