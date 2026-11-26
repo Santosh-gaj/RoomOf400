@@ -9,16 +9,18 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root {
-  --bg-dark: #050814;
-  --panel-bg: rgba(14, 18, 32, 0.88);
-  --panel-border: rgba(201, 162, 74, 0.3);
-  --gold: #e5be5e;
-  --gold-glow: rgba(229, 190, 94, 0.4);
-  --accent: #7a3cff;
-  --accent-glow: rgba(122, 60, 255, 0.45);
-  --cyan: #00f0ff;
-  --text-main: #f4f6fc;
-  --text-muted: #9aa1bc;
+  --bg-dark: #050914;
+  --bg-slate: #0b1222;
+  --panel-bg: rgba(9, 15, 30, 0.88);
+  --panel-border: rgba(30, 144, 255, 0.35);
+  --gold: #28d9ff;
+  --gold-glow: rgba(40, 217, 255, 0.42);
+  --accent: #813dff;
+  --accent-glow: rgba(129, 61, 255, 0.45);
+  --cyan: #24dfff;
+  --neon-blue: #168bff;
+  --text-main: #f4f7ff;
+  --text-muted: #93a4c4;
   --danger: #ff4d6d;
   --success: #10b981;
   box-sizing: border-box;
@@ -30,11 +32,12 @@ html, body {
   background: var(--bg-dark);
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   overflow: hidden;
-  touch-action: none;
+  touch-action: auto;
   color: var(--text-main);
   user-select: none;
 }
 canvas { display: block; width: 100%; height: 100%; }
+body.gallery-active { touch-action: none; }
 
 /* HUD Crosshair & Pointer Tip */
 #cross {
@@ -50,37 +53,109 @@ canvas { display: block; width: 100%; height: 100%; }
   box-shadow: 0 8px 24px rgba(0,0,0,0.6); backdrop-filter: blur(8px);
 }
 
-/* Splash Welcome Screen */
+/* Gallery entrance */
 #start {
-  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-  background: radial-gradient(circle at center, rgba(16, 22, 42, 0.92) 0%, rgba(5, 8, 20, 0.98) 100%);
-  color: #fff; text-align: center; padding: 24px; z-index: 100; backdrop-filter: blur(12px);
+  --door-width: min(31vw, 330px);
+  position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  z-index: 100; overflow-x: hidden; overflow-y: auto; perspective: 1200px; background: #050914; color:#fff; cursor: default;
+  transition: opacity .8s ease, visibility .8s ease;
 }
-#start .welcome-card {
-  max-width: 480px; background: rgba(18, 24, 42, 0.92);
-  border: 1px solid rgba(229, 190, 94, 0.35); padding: 36px 32px; border-radius: 16px;
-  box-shadow: 0 16px 50px rgba(0,0,0,0.7), 0 0 40px rgba(122, 60, 255, 0.15);
+#start:before {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 48%, rgba(22, 139, 255, 0.22), transparent 42%),
+    radial-gradient(ellipse at 50% 56%, rgba(160, 45, 255, 0.13), transparent 30%),
+    radial-gradient(ellipse at center, #0e172d 0%, #050914 70%);
 }
-#start h1 {
-  font-size: 34px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 8px;
-  background: linear-gradient(135deg, #fff 40%, var(--gold) 100%);
-  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+#start .entrance-brand { position:absolute; z-index:2; top: max(25px,env(safe-area-inset-top)); left:max(30px,env(safe-area-inset-left));
+  font:700 12px 'JetBrains Mono',monospace; letter-spacing:.2em; color:var(--neon-blue); text-shadow:0 0 14px rgba(24,160,255,0.55); }
+#start .entrance-layout { position:relative; z-index:1; width:min(1160px,calc(100% - 80px)); min-height:610px; flex:1;
+  display:grid; grid-template-columns:minmax(0,1fr) var(--door-width) minmax(0,1fr); gap:clamp(30px,5vw,76px); align-items:center; }
+#start .entrance-side { max-width:290px; }
+#start .entrance-side.right { justify-self:end; }
+#start .entrance-kicker { margin-bottom:15px; color:var(--cyan); font:600 10px 'JetBrains Mono',monospace; letter-spacing:.17em; text-transform:uppercase; }
+#start .entrance-side h1 { margin:0 0 14px; font:500 clamp(28px,3vw,39px)/1.12 'Plus Jakarta Sans',sans-serif; letter-spacing:-.045em; }
+#start .entrance-side p { margin:0; color:#9eb0cf; font-size:13px; line-height:1.75; }
+#start .entrance-rule { width:34px; height:1px; background:linear-gradient(90deg, var(--neon-blue), transparent); margin:22px 0; }
+#start .entrance-price { margin-top:18px; font:600 17px 'JetBrains Mono',monospace; color:var(--gold); }
+#start .entrance-note { margin-top:7px!important; font-size:11px!important; color:#7c8fb3!important; }
+#start .door-control { position:relative; z-index:1; width:var(--door-width); height:min(66vh,490px); min-height:300px;
+  padding:0; border:0; color:inherit; background:transparent; cursor:pointer; transform-style:preserve-3d; }
+#start .door-control:focus-visible { outline:2px solid var(--neon-blue); outline-offset:8px; border-radius:170px 170px 0 0; }
+#start .doorway {
+  position: absolute; inset:0; border: 1.5px solid rgba(24, 160, 255, 0.72); border-bottom:0; border-radius:170px 170px 0 0;
+  padding: 10px 10px 0; background: linear-gradient(180deg,rgba(22,139,255,.2),rgba(22,139,255,.02));
+  box-shadow: 0 0 0 5px rgba(22,139,255,.05), 0 0 75px rgba(22,139,255,.26), inset 0 0 30px rgba(22,139,255,.15);
+  transform-origin: 50% 100%; animation: door-arrive 1.3s cubic-bezier(.2,.75,.25,1) both;
 }
-#start p { margin: 10px 0; line-height: 1.55; color: var(--text-muted); font-size: 14px; }
-.start-features {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 20px 0; text-align: left;
+#start .door-light {
+  position: absolute; inset: 12px 12px 0; overflow: hidden; border-radius: 158px 158px 0 0;
+  background: radial-gradient(ellipse at 50% 44%, #d6efff 0%, #38a8ff 20%, #11264a 48%, #070d1d 80%);
+  box-shadow: inset 0 0 45px #000;
 }
-.feat-box {
-  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
-  padding: 10px 12px; border-radius: 8px; font-size: 12px;
+#start .door-light:after {
+  content: ''; position: absolute; width: 55%; height: 110%; top: 12%; left: 22%;
+  background: linear-gradient(90deg,transparent,rgba(120,210,255,.26),transparent);
+  filter: blur(18px); animation: light-drift 5s ease-in-out infinite alternate;
 }
-.feat-box b { display: block; color: var(--gold); font-size: 13px; margin-bottom: 2px; }
-#go {
-  margin-top: 14px; width: 100%; background: linear-gradient(135deg, var(--accent) 0%, #5821c9 100%);
-  color: #fff; border: 0; border-radius: 8px; padding: 14px 32px; font-weight: 700; font-size: 15px;
-  box-shadow: 0 6px 20px var(--accent-glow); transition: all 0.2s ease; cursor: pointer;
+#start .door-leaf {
+  position: absolute; inset: 12px 12px 0; display: flex; gap: 3px;
+  transform-style: preserve-3d; pointer-events: none;
 }
-#go:hover { transform: translateY(-2px); box-shadow: 0 8px 26px rgba(122, 60, 255, 0.6); }
+#start .door-panel {
+  position: relative; width: 50%; height: 100%; overflow: hidden;
+  background: repeating-linear-gradient(90deg,transparent 0 28%,rgba(0,0,0,.22) 29%,transparent 30%),
+    linear-gradient(100deg,#0c1528,#1b2b4a 18%,#111c33 52%,#1c2d4e 83%,#09101f);
+  border: 1px solid rgba(56,189,248,.45); box-shadow: inset 0 0 22px #050914, 0 0 20px #0008;
+  transition: transform 1.25s cubic-bezier(.72,0,.24,1);
+}
+#start .door-panel:first-child { border-radius: 148px 0 0 0; transform-origin: left center; }
+#start .door-panel:last-child { border-radius: 0 148px 0 0; transform-origin: right center; }
+#start .door-panel:before {
+  content: ''; position: absolute; inset: 25px 13px 0; border: 1px solid rgba(56,189,248,.28);
+  border-bottom: 0; border-radius: 130px 130px 0 0; box-shadow: inset 0 0 20px rgba(22,139,255,.15);
+}
+#start .door-panel:after {
+  content: ''; position: absolute; width: 7px; height: 7px; top: 58%; border-radius: 50%;
+  background: var(--neon-blue); box-shadow: 0 0 12px var(--cyan);
+}
+#start .door-panel:first-child:after { right: 13px; }
+#start .door-panel:last-child:after { left: 13px; }
+#start .door-hint { position:absolute; z-index:2; left:50%; bottom:15%; transform:translateX(-50%);
+  display:flex; align-items:center; gap:9px; white-space:nowrap; padding:10px 16px;
+  border:1px solid rgba(56,189,248,.55); border-radius:30px; background:rgba(7,13,28,.78);
+  color:#e8f6ff; font:600 9.5px 'JetBrains Mono',monospace; letter-spacing:.16em;
+  box-shadow:0 3px 20px rgba(0,0,0,.4), 0 0 18px rgba(22,139,255,.25); pointer-events:none; }
+#start .door-hint:after { content:'↗'; color:var(--cyan); font:16px 'Plus Jakarta Sans',sans-serif; }
+#start .door-control:hover .door-panel:first-child { transform: rotateY(-7deg); }
+#start .door-control:hover .door-panel:last-child { transform: rotateY(7deg); }
+#start.opening .door-panel:first-child { transform: rotateY(-105deg); }
+#start.opening .door-panel:last-child { transform: rotateY(105deg); }
+#start.opening .door-light { box-shadow: inset 0 0 90px rgba(120,210,255,.75), 0 0 90px rgba(22,139,255,.65); }
+#start.leaving { opacity: 0; visibility: hidden; }
+#start .entrance-footer { position:relative; z-index:1; width:min(1160px,calc(100% - 80px)); display:grid;
+  grid-template-columns:repeat(7,minmax(0,1fr)); gap:18px; border-top:1px solid rgba(56,189,248,.16);
+  padding:20px 0 max(22px,env(safe-area-inset-bottom)); }
+#start .entrance-footer a { display:block; color:#e7edf9; font-size:11px; font-weight:700; text-decoration:none; }
+#start .entrance-footer a:hover { color:var(--cyan); }
+#start .entrance-footer span { display:block; margin-top:6px; color:#7d8fb0; font-size:10px; line-height:1.45; font-weight:400; }
+@keyframes door-arrive { from { opacity: 0; transform: translateY(20px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes light-drift { from { transform: translateX(-32%); opacity: .55; } to { transform: translateX(32%); opacity: 1; } }
+@media (max-width: 800px) {
+  #start { justify-content:flex-start; }
+  #start .entrance-brand { position:relative; top:auto; left:auto; width:calc(100% - 40px); margin:21px 0 2px; }
+  #start .entrance-layout { width:calc(100% - 40px); min-height:0; flex:none; grid-template-columns:1fr 1fr; gap:22px 18px; padding:28px 0 24px; }
+  #start .door-control { grid-column:1 / -1; grid-row:1; justify-self:center; width:min(47vw,260px); height:min(43vh,340px); min-height:250px; }
+  #start .entrance-side { max-width:none; align-self:start; }
+  #start .entrance-side.right { justify-self:stretch; }
+  #start .entrance-side h1 { font-size:23px; }
+  #start .entrance-side p { font-size:11px; line-height:1.6; }
+  #start .entrance-kicker { font-size:9px; margin-bottom:10px; }
+  #start .entrance-rule { margin:13px 0; }
+  #start .entrance-price { font-size:14px; }
+  #start .entrance-footer { width:calc(100% - 40px); grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 20px; padding-top:17px; }
+}
+@media (max-width: 380px) { #start .entrance-layout { width:calc(100% - 32px); gap:18px 12px; } #start .entrance-side h1 { font-size:20px; } #start .entrance-side p { font-size:10px; } #start .entrance-footer { width:calc(100% - 32px); } }
+@media (prefers-reduced-motion: reduce) { #start *, #start { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 
 /* Top Room Bar (Hidden on main screen) */
 #room-bar {
@@ -140,32 +215,61 @@ canvas { display: block; width: 100%; height: 100%; }
 .action-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 .auth-btn {
-  background: rgba(229, 190, 94, 0.045);
-  color: var(--gold); border: 1px solid rgba(229, 190, 94, 0.42); padding: 8px 15px; border-radius: 8px; font-size: 12px;
+  background: rgba(22, 139, 255, 0.12);
+  color: #bfe4ff; border: 1px solid rgba(24, 160, 255, 0.55); padding: 7px 14px; border-radius: 20px; font-size: 12px;
   font-weight: 700; display: flex; align-items: center; cursor: pointer;
-  box-shadow: 0 0 0 3px rgba(229, 190, 94, 0.045);
-  transition: background .16s ease, border-color .16s ease, color .16s ease;
+  box-shadow: 0 0 14px rgba(22, 139, 255, 0.18);
+  transition: background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease;
 }
-.auth-btn:hover, .auth-btn:active { background:rgba(229,190,94,.1); border-color:rgba(229,190,94,.72); color:#f5d989; }
+.auth-btn:hover, .auth-btn:active { background:rgba(22,139,255,.24); border-color:var(--cyan); color:#fff; box-shadow:0 0 18px rgba(22,139,255,.38); }
 .auth-btn:focus-visible { outline:2px solid #fff; outline-offset:3px; }
 
 .user-pill {
-  display: none; align-items: center; gap: 8px; background: rgba(255,255,255,0.08);
-  border: 1px solid rgba(229, 190, 94, 0.4); padding: 3px 10px 3px 4px; border-radius: 20px;
+  display: none; align-items: center; gap: 8px; background: rgba(22, 139, 255, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.48); padding: 3px 10px 3px 4px; border-radius: 20px;
   cursor: pointer; transition: background 0.15s ease;
 }
-.user-pill:hover { background: rgba(255,255,255,0.14); }
-.user-avatar-sm { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 1px solid var(--gold); }
+.user-pill:hover { background: rgba(22, 139, 255, 0.22); }
+.user-avatar-sm { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 1px solid var(--cyan); }
 .user-name-sm { font-size: 12px; font-weight: 700; color: #fff; max-width: 100px; overflow: hidden; text-overflow: ellipsis; }
+
+/* Minimal Top-Left Floor Switcher Pill */
+#floor-nav-pill {
+  position: fixed; top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left));
+  display: none; align-items: center; gap: 6px; z-index: 50;
+  backdrop-filter: blur(16px); background: rgba(7, 13, 28, 0.82);
+  border: 1px solid rgba(24, 160, 255, 0.35); padding: 5px 8px;
+  border-radius: 24px; box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5), 0 0 20px rgba(22, 139, 255, 0.14);
+}
+.floor-brand {
+  font: 800 11px 'JetBrains Mono', monospace; letter-spacing: 0.12em; color: var(--cyan);
+  padding: 0 8px 0 6px; border-right: 1px solid rgba(56, 189, 248, 0.25);
+}
+.floor-pill-btn {
+  background: transparent; color: var(--text-muted); border: 1px solid transparent;
+  padding: 5px 10px; border-radius: 16px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+  transition: all 0.15s ease; white-space: nowrap;
+}
+.floor-pill-btn:hover { color: #fff; background: rgba(24, 160, 255, 0.14); }
+.floor-pill-btn.active {
+  background: linear-gradient(135deg, #0077ff, #00a8ff); color: #fff;
+  border-color: rgba(125, 211, 252, 0.55); box-shadow: 0 0 14px rgba(22, 139, 255, 0.5);
+}
 
 /* Minimal Top-Right Navigation Pill */
 #quick-nav-pill {
-  position: fixed; top: 14px; right: 14px;
+  position: fixed; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right));
   display: flex; align-items: center; gap: 8px; z-index: 50;
-  backdrop-filter: blur(14px); background: rgba(14, 18, 30, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.12); padding: 5px 12px;
-  border-radius: 24px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(16px); background: rgba(7, 13, 28, 0.82);
+  border: 1px solid rgba(24, 160, 255, 0.35); padding: 5px 10px;
+  border-radius: 24px; box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5), 0 0 20px rgba(22, 139, 255, 0.14);
 }
+.pill-icon-btn {
+  background: rgba(255, 255, 255, 0.06); color: #cfe6ff; border: 1px solid rgba(56, 189, 248, 0.24);
+  padding: 6px 11px; border-radius: 16px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px; transition: all 0.15s ease;
+}
+.pill-icon-btn:hover { background: rgba(22, 139, 255, 0.2); border-color: var(--cyan); color: #fff; }
 
 /* Available & Occupied Space Cards Dock (Hidden on main screen) */
 #cards-dock {
@@ -238,13 +342,13 @@ canvas { display: block; width: 100%; height: 100%; }
   position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
   width: min(340px, calc(100% - 32px)); background: rgba(14, 18, 32, 0.94); color: var(--text-main);
   border: 1px solid var(--panel-border); border-radius: 14px; box-shadow: 0 16px 50px rgba(0,0,0,0.7);
-  display: none; overflow: hidden; z-index: 40; backdrop-filter: blur(18px);
+  display: none; max-height: calc(100dvh - 32px); overflow-y: auto; z-index: 60; backdrop-filter: blur(18px);
   animation: slideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 
 #panel-header {
-  position: relative; width: 100%; aspect-ratio: 4/3; background: #0c0f1c; overflow: hidden;
+  position: relative; width: 100%; aspect-ratio: 9/16; background: #0c0f1c; overflow: hidden;
   border-bottom: 1px solid rgba(255,255,255,0.08);
 }
 #pimg { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -254,7 +358,7 @@ canvas { display: block; width: 100%; height: 100%; }
 }
 #x {
   position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.6); color: #fff;
-  border: 1px solid rgba(255,255,255,0.2); border-radius: 50%; width: 30px; height: 30px;
+  border: 1px solid rgba(255,255,255,0.2); border-radius: 50%; width: 40px; height: 40px;
   display: flex; align-items: center; justify-content: center; font-size: 16px; cursor: pointer;
   z-index: 2; transition: background 0.15s ease;
 }
@@ -277,9 +381,9 @@ canvas { display: block; width: 100%; height: 100%; }
 
 .panel-btns { display: flex; flex-direction: column; gap: 8px; }
 .btn-primary {
-  width: 100%; background: linear-gradient(135deg, var(--accent) 0%, #5d25cf 100%);
+  width: 100%; background: linear-gradient(135deg, #0077ff 0%, #00a8ff 100%);
   color: #fff; border: 0; border-radius: 8px; padding: 11px; font-weight: 700; font-size: 13.5px;
-  box-shadow: 0 4px 16px var(--accent-glow); transition: all 0.15s ease; cursor: pointer;
+  box-shadow: 0 4px 18px var(--accent-glow); transition: all 0.15s ease; cursor: pointer;
 }
 .btn-primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
 .btn-gold {
@@ -297,12 +401,12 @@ canvas { display: block; width: 100%; height: 100%; }
 /* Modal Overlays (Universal Dark Glassmorphism) */
 .modal-overlay {
   position: fixed; inset: 0; background: rgba(3, 5, 12, 0.82); backdrop-filter: blur(10px);
-  display: none; align-items: center; justify-content: center; z-index: 200; padding: 20px;
+  display: none; align-items: center; justify-content: center; z-index: 200; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); overflow-y:auto;
 }
 .modal-overlay.open { display: flex; }
 .modal-box {
   background: rgba(14, 18, 34, 0.96); border: 1px solid var(--panel-border);
-  border-radius: 16px; padding: 26px; width: min(520px, 100%); max-height: 90vh;
+  border-radius: 16px; padding: 26px; width: min(520px, 100%); max-height: min(90vh, calc(100dvh - 24px));
   overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.8), 0 0 40px rgba(229, 190, 94, 0.12);
   position: relative; animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -310,7 +414,7 @@ canvas { display: block; width: 100%; height: 100%; }
 
 .modal-close {
   position: absolute; top: 16px; right: 16px; background: rgba(255,255,255,0.06);
-  border: 1px solid rgba(255,255,255,0.12); border-radius: 50%; width: 32px; height: 32px;
+  border: 1px solid rgba(255,255,255,0.12); border-radius: 50%; width: 40px; height: 40px;
   color: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px;
   cursor: pointer; transition: background 0.15s ease;
 }
@@ -352,7 +456,7 @@ canvas { display: block; width: 100%; height: 100%; }
 }
 .upload-dropzone:hover { border-color: var(--gold); background: rgba(229, 190, 94, 0.05); }
 .preview-box {
-  width: 100%; aspect-ratio: 4/3; border-radius: 8px; overflow: hidden;
+  width: min(100%, 260px); aspect-ratio: 9/16; border-radius: 8px; overflow: hidden; margin-left:auto; margin-right:auto;
   background: #000; margin-top: 10px; display: none; position: relative;
   border: 1px solid rgba(255,255,255,0.15);
 }
@@ -478,24 +582,27 @@ canvas { display: block; width: 100%; height: 100%; }
 }
 #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
 
-/* Flight HUD (Hidden for clean view) */
+/* Flight HUD */
 #hud {
-  display: none !important;
-  position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom));
-  transform: translateX(-50%); font-size: 12px; color: var(--text-muted);
-  background: rgba(14, 18, 30, 0.85); border: 1px solid rgba(255,255,255,0.1);
-  backdrop-filter: blur(10px); padding: 6px 16px; border-radius: 20px;
-  z-index: 15; pointer-events: none; white-space: nowrap; box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+  display: none;
+  position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%); font-size: 11.5px; color: #b7cae8;
+  background: rgba(7, 13, 28, 0.78); border: 1px solid rgba(24, 160, 255, 0.3);
+  backdrop-filter: blur(12px); padding: 6px 15px; border-radius: 20px;
+  z-index: 15; pointer-events: none; white-space: nowrap;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.45), 0 0 14px rgba(22,139,255,0.12);
 }
 
 #stick {
-  position: fixed; width: 90px; height: 90px; border-radius: 50%;
-  border: 2px solid rgba(255,255,255,0.6); background: rgba(20,24,40,0.3);
+  position: fixed; width: 96px; height: 96px; border-radius: 50%;
+  border: 2px solid rgba(56, 189, 248, 0.75); background: rgba(7, 15, 34, 0.45);
+  box-shadow: 0 0 22px rgba(22, 139, 255, 0.35), inset 0 0 16px rgba(22, 139, 255, 0.2);
   display: none; pointer-events: none; z-index: 25;
 }
 #stick i {
-  position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px;
-  border-radius: 50%; background: rgba(255,255,255,0.8);
+  position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px;
+  border-radius: 50%; background: radial-gradient(circle, #e0f2fe 0%, #38bdf8 65%, #0284c7 100%);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.8);
 }
 
 @media (max-width: 768px) {
@@ -503,7 +610,30 @@ canvas { display: block; width: 100%; height: 100%; }
   .room-filters { order: 3; width: 100%; padding-top: 4px; }
   .search-box { display: none; }
   #cards-dock { bottom: 8px; left: 8px; right: 8px; }
-  #panel { width: calc(100% - 24px); left: 12px; right: 12px; bottom: 80px; }
+  #panel { width: auto; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom)); max-height: min(74dvh, calc(100dvh - 84px)); overflow-y: auto; overscroll-behavior: contain; }
+  #panel-header { width:min(100%, 220px); margin:0 auto; aspect-ratio:9/16; }
+  #x { width: 44px; height: 44px; top: 8px; right: 8px; }
+  .modal-overlay { align-items: flex-start; overscroll-behavior: contain; }
+  .modal-box { width: 100%; max-height: calc(100dvh - 24px); margin: auto 0; padding: 22px; }
+  .modal-close { width: 44px; height: 44px; top: 10px; right: 10px; }
+  .form-input { min-height: 46px; font-size: 16px; }
+  .auth-tab, .btn-primary, .btn-secondary, .google-btn, .auth-btn { min-height: 44px; }
+  #quick-nav-pill { top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); padding: 4px 8px; gap: 6px; }
+  .pill-icon-btn { padding: 6px 9px; font-size: 11px; min-height: 36px; }
+  #floor-nav-pill {
+    top: auto; bottom: max(50px, calc(env(safe-area-inset-bottom) + 42px));
+    left: 50%; transform: translateX(-50%);
+    padding: 4px 6px; gap: 3px; max-width: calc(100vw - 20px); overflow-x: auto;
+  }
+  .floor-brand { display: none; }
+  .floor-pill-btn { padding: 6px 10px; font-size: 11px; min-height: 34px; }
+  #hud { font-size: 10.5px; padding: 5px 12px; bottom: max(10px, env(safe-area-inset-bottom)); max-width: calc(100vw - 20px); overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 768px) and (max-height: 600px) {
+  #start .entrance-layout { padding-top: 14px; }
+  #start .door-control { height: 38vh; min-height: 190px; }
+  #start .entrance-footer { gap: 12px 16px; }
 }
 </style>
 </head>
@@ -513,9 +643,20 @@ canvas { display: block; width: 100%; height: 100%; }
 <div id="tip"></div>
 <div id="toast"></div>
 
-<!-- Floating Minimal Auth Pill (Replaces heavy top bar on main screen) -->
+<!-- Floating Minimal Floor Switcher Pill -->
+<div id="floor-nav-pill">
+  <span class="floor-brand">400WALL</span>
+  <button class="floor-pill-btn active" data-floor="1">F1</button>
+  <button class="floor-pill-btn" data-floor="2">F2</button>
+  <button class="floor-pill-btn" data-floor="3">F3</button>
+  <button class="floor-pill-btn" data-floor="4">F4</button>
+  <button class="floor-pill-btn" id="pill-aerial-btn" title="Aerial Atrium View (O)">Aerial</button>
+</div>
+
+<!-- Floating Minimal Auth & Utility Pill -->
 <div id="quick-nav-pill">
-    <button class="auth-btn" id="minimal-login-btn">Sign In</button>
+  <button class="pill-icon-btn" id="pill-stats-btn" title="Gallery Stats">📊 Stats</button>
+  <button class="auth-btn" id="minimal-login-btn">Sign In</button>
   <div class="user-pill" id="minimal-user-pill">
     <img id="minimal-user-avatar" class="user-avatar-sm" src="" alt="Avatar">
     <span class="user-name-sm" id="minimal-user-name">Profile</span>
@@ -610,7 +751,7 @@ canvas { display: block; width: 100%; height: 100%; }
         <span class="meta-val" id="panel-takeovers">0 times</span>
       </div>
       <div class="meta-item">
-        <span class="meta-label">Wall Grid</span>
+        <span class="meta-label">Floor Gallery</span>
         <span class="meta-val" id="panel-grid-loc">100 Spaces</span>
       </div>
       <div class="meta-item">
@@ -658,7 +799,7 @@ canvas { display: block; width: 100%; height: 100%; }
     </div>
 
     <div class="form-group">
-      <label class="form-label">Upload Frame Artwork (JPG, JPEG, PNG, WebP · 4:3 Aspect Ratio)</label>
+      <label class="form-label">Upload Frame Artwork (JPG, JPEG, PNG, WebP · 9:16 Portrait)</label>
       <div class="upload-dropzone" id="upload-dropzone">
         <span style="font-size:24px;display:block;margin-bottom:4px">📁</span>
         <span style="font-size:13px;font-weight:600;color:#fff">Click or drag & drop image here</span>
@@ -668,7 +809,7 @@ canvas { display: block; width: 100%; height: 100%; }
 
       <div class="preview-box" id="image-preview-box">
         <img id="image-preview" alt="Preview">
-        <span class="fit-badge">4:3 Frame Preview</span>
+        <span class="fit-badge">9:16 Portrait Preview</span>
       </div>
     </div>
 
@@ -843,29 +984,39 @@ canvas { display: block; width: 100%; height: 100%; }
 <div id="stick"><i></i></div>
 
 <div id="start">
-  <div class="welcome-card">
-    <h1>400wall</h1>
-    <p>Edition 001 · A multiplayer digital gallery of 400 permanent spaces (100 per wall). Each space operates independently with its own ownership and takeover bidding.</p>
-    <div class="start-features">
-      <div class="feat-box">
-        <b>400 Unique Spaces</b>
-        Independent pricing & ownership
-      </div>
-      <div class="feat-box">
-        <b>Competitive Takeovers</b>
-        Outbid & replace active images
-      </div>
-      <div class="feat-box">
-        <b>Permanent History</b>
-        Never-deleted ownership record
-      </div>
-      <div class="feat-box">
-        <b>3D Flight Exploration</b>
-        WASD, aerial overview & touch
-      </div>
-    </div>
-    <button id="go">Enter 3D Gallery</button>
-  </div>
+  <div class="entrance-brand">WALLOF400</div>
+  <main class="entrance-layout">
+    <section class="entrance-side">
+      <div class="entrance-kicker">A living collection</div>
+      <h1>Our gallery,<br>your point of view.</h1>
+      <p>Explore four gallery floors, each with 100 artwork spaces around a glowing central atrium. Discover work from the community and find a frame for a story of your own.</p>
+      <div class="entrance-rule"></div>
+      <p>Each space has its own owner, image, price, and permanent history.</p>
+    </section>
+    <button class="door-control" id="door-enter" type="button" aria-label="Open the gallery doors and enter">
+      <span class="doorway" aria-hidden="true">
+        <span class="door-light"></span>
+        <span class="door-leaf"><span class="door-panel"></span><span class="door-panel"></span></span>
+        <span class="door-hint">ENTER GALLERY</span>
+      </span>
+    </button>
+    <section class="entrance-side right">
+      <div class="entrance-kicker">Make a space yours</div>
+      <h1>How to get<br>your frame.</h1>
+      <p>Choose an available space, upload your image, then set a starting price of at least ₹25. Review your space and image before checkout.</p>
+      <div class="entrance-price">From ₹25</div>
+      <p class="entrance-note">Already owned? Place a higher bid to take over that space. Payment is completed securely at checkout.</p>
+    </section>
+  </main>
+  <footer class="entrance-footer" aria-label="Gallery400 information">
+    <a href="/#home">Home<span>What Gallery400 is</span></a>
+    <a href="/#about">About Us<span>Platform and business information</span></a>
+    <a href="/#contact">Contact Us<span>Support email and contact details</span></a>
+    <a href="/privacy-policy">Privacy Policy<span>How user data is handled</span></a>
+    <a href="/terms">Terms &amp; Conditions<span>Rules for using Gallery400</span></a>
+    <a href="/refund-policy">Refund Policy<span>Refund and cancellation rules</span></a>
+    <a href="/#pricing">Pricing<span>Gallery space prices and bidding rules</span></a>
+  </footer>
 </div>
 
 <!-- Load Three.js & Razorpay Checkout SDK -->
@@ -1142,13 +1293,16 @@ $('google-signin-btn').onclick = async () => {
 // ==========================================
 // 3D ROOM & THREE.JS INITIALIZATION
 // ==========================================
-const W = 52, D = 52, H = 11.5;
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const W = 122, D = 122, H = 56.8;
+const STORY_HEIGHT = H / 4;
+const GALLERY_WALLS = ['Front wall', 'Left wall', 'Right wall', 'Back wall'];
+const renderer = new THREE.WebGLRenderer({ antialias: !matchMedia('(pointer: coarse)').matches, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = false;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x050818);
+scene.background = new THREE.Color(0x161c36);
 
 const cam = new THREE.PerspectiveCamera(70, 1, 0.1, 400);
 cam.rotation.order = 'YXZ';
@@ -1163,111 +1317,212 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-// Materials & Mesh Builders
-const std = (c, r = 0.9, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-const box = (w, h, d, mat, x, y, z) => {
+// Lightweight Materials & Mesh Builders (60fps smooth, zero heavy shadow shaders)
+const std = (c) => new THREE.MeshLambertMaterial({ color: c });
+const box = (w, h, d, mat, x, y, z, parent = scene) => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   m.position.set(x, y, z);
-  scene.add(m);
+  parent.add(m);
   return m;
 };
 
-const wallM = std(0x2b3040, 0.9);
-const trim = std(0x0e0f14, 0.5, 0.2);
+const wallM = std(0x11192b, 0.86, 0.14);
+const soffitM = std(0x0b1220, 0.72, 0.25);
+const trim = std(0x1e293b, 0.35, 0.75);
+const chromeM = std(0x94a3b8, 0.22, 0.85);
+const neonBlueMat = new THREE.MeshBasicMaterial({ color: 0x18a0ff });
+const neonCyanMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
+const warmGlowMat = new THREE.MeshBasicMaterial({ color: 0x27dfff });
 
-// Luxury Floor with subtle terrazzo procedural map
+// High-Gloss Dark Marble Floor with procedural veining
 const mc = document.createElement('canvas'); mc.width = mc.height = 512;
 {
   const g = mc.getContext('2d');
-  g.fillStyle = '#6b7285'; g.fillRect(0, 0, 512, 512);
-  const cols = ['#4a5064', '#333847', '#252936', '#8e96aa'];
-  for (let i = 0; i < 300; i++) {
-    g.fillStyle = cols[(Math.random() * cols.length) | 0];
+  const gr = g.createLinearGradient(0, 0, 512, 512);
+  gr.addColorStop(0, '#090f1d');
+  gr.addColorStop(0.5, '#0e172a');
+  gr.addColorStop(1, '#080e1a');
+  g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
+
+  // Subtle marble tile seams
+  for (let i = 0; i < 512; i += 128) {
+    g.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+    g.lineWidth = 1.5;
+    g.strokeRect(i + 0.5, 0.5, 127, 127);
+  }
+  // Subtle marble veins
+  for (let v = 0; v < 26; v++) {
+    g.strokeStyle = v % 3 === 0 ? 'rgba(120, 175, 255, 0.07)' : 'rgba(90, 190, 255, 0.035)';
+    g.lineWidth = 0.8 + Math.random() * 1.6;
     g.beginPath();
-    const x = Math.random() * 512, y = Math.random() * 512, r = 1 + Math.random() * 3.5;
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fill();
+    let vx = Math.random() * 512, vy = Math.random() * 512;
+    g.moveTo(vx, vy);
+    for (let s = 0; s < 5; s++) {
+      vx += (Math.random() - 0.5) * 90;
+      vy += (Math.random() - 0.5) * 90;
+      g.lineTo(vx, vy);
+    }
+    g.stroke();
   }
 }
 const floorTex = new THREE.CanvasTexture(mc);
 floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
-floorTex.repeat.set(W / 6, D / 6);
+floorTex.repeat.set(W / 10, D / 10);
 floorTex.encoding = THREE.sRGBEncoding;
 
-const floorM = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.18, metalness: 0.08 });
+const floorM = new THREE.MeshLambertMaterial({ map: floorTex });
 box(W, 0.3, D, floorM, 0, -0.15, 0);
 
-// Ceiling & Walls
-const ceilM = std(0x9fb4ff);
-ceilM.transparent = true; ceilM.opacity = 0.12; ceilM.depthWrite = false;
-const ceiling = box(W, 0.3, D, ceilM, 0, H + 0.15, 0);
+// Ground-floor continuous electric-blue neon baseboard along all 4 walls
+box(W - 0.4, 0.12, 0.12, neonBlueMat, 0, 0.08, -D / 2 + 0.12);
+box(W - 0.4, 0.12, 0.12, neonBlueMat, 0, 0.08, D / 2 - 0.12);
+box(0.12, 0.12, D - 0.4, neonBlueMat, -W / 2 + 0.12, 0.08, 0);
+box(0.12, 0.12, D - 0.4, neonBlueMat, W / 2 - 0.12, 0.08, 0);
 
+// Three upper gallery promenades leave a central atrium open to every level.
+const railM = new THREE.MeshBasicMaterial({
+  color: 0x7dd3fc, transparent: true, opacity: 0.18, depthWrite: false
+});
+for (let level = 1; level < 4; level++) {
+  const y = level * STORY_HEIGHT;
+  box(W, 0.65, 12, soffitM, 0, y, -D / 2 + 6);
+  box(W, 0.65, 12, soffitM, 0, y, D / 2 - 6);
+  box(12, 0.65, D - 24, soffitM, -W / 2 + 6, y, 0);
+  box(12, 0.65, D - 24, soffitM, W / 2 - 6, y, 0);
+
+  // Continuous glowing electric-blue neon LED strips & glass balustrades
+  for (const side of [-1, 1]) {
+    const innerZ = side * (D / 2 - 12);
+    const innerX = side * (W / 2 - 12);
+    // Outer neon strip on balcony fascia
+    box(W - 23.6, 0.14, 0.14, neonBlueMat, 0, y + 0.28, innerZ);
+    box(0.14, 0.14, D - 23.6, neonBlueMat, innerX, y + 0.28, 0);
+    // Crisp cyan highlight line
+    box(W - 23.6, 0.05, 0.06, neonCyanMat, 0, y + 0.36, innerZ);
+    box(0.06, 0.05, D - 23.6, neonCyanMat, innerX, y + 0.36, 0);
+    // Glass balustrade
+    box(W - 24, 1.35, 0.08, railM, 0, y + 1.05, innerZ);
+    box(0.08, 1.35, D - 24, railM, innerX, y + 1.05, 0);
+    // Metallic top handrail
+    box(W - 24, 0.08, 0.14, chromeM, 0, y + 1.74, innerZ);
+    box(0.14, 0.08, D - 24, chromeM, innerX, y + 1.74, 0);
+  }
+}
+
+// Coffered Dark Ceiling with Concentric Electric-Blue Neon Rings
+const ceilingGroup = new THREE.Group();
+scene.add(ceilingGroup);
+const ceilM = std(0x090f1e, 0.78, 0.25);
+ceilM.transparent = true; ceilM.opacity = 0.92;
+// Outer perimeter coffer
+box(W, 0.4, 16, ceilM, 0, H + 0.2, -D / 2 + 8, ceilingGroup);
+box(W, 0.4, 16, ceilM, 0, H + 0.2, D / 2 - 8, ceilingGroup);
+box(16, 0.4, D - 32, ceilM, -W / 2 + 8, H + 0.2, 0, ceilingGroup);
+box(16, 0.4, D - 32, ceilM, W / 2 - 8, H + 0.2, 0, ceilingGroup);
+
+// 3 Concentric glowing blue neon ceiling rings
+[44, 31, 18].forEach((halfSpan, idx) => {
+  const cy = H - 0.1 + idx * 0.45;
+  const len = halfSpan * 2;
+  box(len, 0.12, 0.18, neonBlueMat, 0, cy, -halfSpan, ceilingGroup);
+  box(len, 0.12, 0.18, neonBlueMat, 0, cy, halfSpan, ceilingGroup);
+  box(0.18, 0.12, len, neonBlueMat, -halfSpan, cy, 0, ceilingGroup);
+  box(0.18, 0.12, len, neonBlueMat, halfSpan, cy, 0, ceilingGroup);
+});
+
+// Track light bars on ground & upper walls
+const trackMat = std(0x1f2937, 0.4, 0.8);
+for (const side of [-1, 1]) {
+  box(W - 10, 0.1, 0.12, trackMat, 0, STORY_HEIGHT - 1.2, side * (D / 2 - 3.5));
+  box(0.12, 0.1, D - 10, trackMat, side * (W / 2 - 3.5), STORY_HEIGHT - 1.2, 0);
+}
+
+// Four Gallery Walls
 box(W + 0.6, H, 0.3, wallM, 0, H / 2, -D / 2 - 0.15); // Front
 box(W + 0.6, H, 0.3, wallM, 0, H / 2, D / 2 + 0.15);  // Back
 box(0.3, H, D, wallM, -W / 2 - 0.15, H / 2, 0);        // Left
 box(0.3, H, D, wallM, W / 2 + 0.15, H / 2, 0);         // Right
 
-// Trims
-box(W, 0.18, 0.06, trim, 0, 0.09, -D / 2 + 0.03);
-box(W, 0.18, 0.06, trim, 0, 0.09, D / 2 - 0.03);
-box(0.06, 0.18, D, trim, -W / 2 + 0.03, 0.09, 0);
-box(0.06, 0.18, D, trim, W / 2 - 0.03, 0.09, 0);
-
-// Overhead architectural light strips
-const glow = new THREE.MeshBasicMaterial({ color: 0xdfeaff });
-const strips = [];
-for (let i = -2; i <= 2; i++) {
-  strips.push(box(0.12, 0.04, D - 2, glow, i * 9, H - 0.02, 0));
+// Crown molding and corner piers with vertical neon blue accent
+box(W, 0.55, 0.5, trim, 0, H - 0.3, -D / 2 + 0.08);
+box(W, 0.55, 0.5, trim, 0, H - 0.3, D / 2 - 0.08);
+box(0.5, 0.55, D, trim, -W / 2 + 0.08, H - 0.3, 0);
+box(0.5, 0.55, D, trim, W / 2 - 0.08, H - 0.3, 0);
+const pierM = std(0x0d1526, 0.5, 0.45);
+for (const x of [-W / 2 + 0.7, W / 2 - 0.7]) {
+  for (const z of [-D / 2 + 0.7, D / 2 - 0.7]) {
+    box(1.1, H, 1.1, pierM, x, H / 2, z);
+    box(0.12, H - 1, 0.12, neonBlueMat, x > 0 ? x - 0.56 : x + 0.56, H / 2, z > 0 ? z - 0.56 : z + 0.56);
+    box(1.45, 0.65, 1.45, trim, x, H - 0.36, z);
+    box(1.3, 0.45, 1.3, trim, x, 0.23, z);
+  }
 }
 
-// Lighting Setup
-const amb = new THREE.AmbientLight(0x8fa8ff, 0.45);
+// Lightweight Evening Gallery Lighting (zero SpotLights/shadows for smooth 60fps)
+const amb = new THREE.AmbientLight(0xdbe6ff, 0.78);
 scene.add(amb);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x666677, 0.3));
+scene.add(new THREE.HemisphereLight(0xffdfc4, 0x1a2238, 0.65));
 
-const dl = new THREE.DirectionalLight(0xaabfff, 0.4);
-dl.position.set(0, H, 8);
-scene.add(dl);
+const dl1 = new THREE.DirectionalLight(0xffe0bd, 0.45);
+dl1.position.set(24, H, 18);
+scene.add(dl1);
 
-// Spotlights on walls
-[-18, -9, 0, 9, 18].forEach(x => {
-  const s = new THREE.SpotLight(0xffe9c4, 1.3, 36, 0.6, 0.6);
-  s.position.set(x, H - 0.2, -10);
-  s.target.position.set(x, 5.4, -D / 2);
-  scene.add(s, s.target);
+const dl2 = new THREE.DirectionalLight(0x9fc4ff, 0.35);
+dl2.position.set(-24, H * 0.8, -18);
+scene.add(dl2);
+
+// Two central circular lounge benches with warm-gold underglow.
+const loungeBenches = [
+  { x: 0, z: -15, r: 5.2 },
+  { x: 0, z: 15, r: 5.2 }
+];
+const benchLeatherM = std(0x182136);
+const benchBaseM = std(0x0c1222);
+loungeBenches.forEach(b => {
+  const bg = new THREE.Group();
+  bg.position.set(b.x, 0, b.z);
+  const glowRing = new THREE.Mesh(new THREE.TorusGeometry(b.r + 0.08, 0.08, 8, 48), warmGlowMat);
+  glowRing.rotation.x = Math.PI / 2;
+  glowRing.position.y = 0.05;
+  bg.add(glowRing);
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(b.r - 0.15, b.r - 0.15, 0.16, 36), benchBaseM);
+  plinth.position.y = 0.08;
+  bg.add(plinth);
+  const seat = new THREE.Mesh(new THREE.CylinderGeometry(b.r, b.r, 0.42, 36), benchLeatherM);
+  seat.position.y = 0.37;
+  bg.add(seat);
+  const island = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.85, 0.55, 28), benchBaseM);
+  island.position.y = 0.68;
+  bg.add(island);
+  scene.add(bg);
 });
 
-// Centerpiece Plinth & Kinetic Torus Knot
-const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1, 0.6, 32), std(0xeeeeee, 0.4));
-pl.position.set(0, 0.3, -1);
-scene.add(pl);
-const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(0.45, 0.14, 120, 16), std(0xd4a93c, 0.25, 0.9));
-knot.position.set(0, 1.5, -1);
-scene.add(knot);
-
-// Celestial Night Sky Sphere & Clouds
-const sk = document.createElement('canvas'); sk.width = 1024; sk.height = 512;
+// Warm Evening Twilight Sky Sphere
+const sk = document.createElement('canvas'); sk.width = 512; sk.height = 256;
 {
-  const g = sk.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 512);
-  gr.addColorStop(0, '#02030c'); gr.addColorStop(0.55, '#0b1233'); gr.addColorStop(1, '#26305f');
-  g.fillStyle = gr; g.fillRect(0, 0, 1024, 512);
-  for (let i = 0; i < 1100; i++) {
-    g.fillStyle = `rgba(255,255,255,${0.2 + Math.random() * 0.8})`;
-    const r = Math.random() < 0.05 ? 2 : 1;
-    g.fillRect(Math.random() * 1024, Math.random() * 440, r, r);
+  const g = sk.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#14193a');
+  gr.addColorStop(0.45, '#2b3362');
+  gr.addColorStop(0.75, '#7c4d6b');
+  gr.addColorStop(1, '#d98a64');
+  g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
+  // Subtle early-evening stars near zenith
+  for (let i = 0; i < 160; i++) {
+    g.fillStyle = `rgba(255,245,230,${0.15 + Math.random() * 0.45})`;
+    g.fillRect(Math.random() * 512, Math.random() * 110, 1.2, 1.2);
   }
 }
 const sky = new THREE.Mesh(
-  new THREE.SphereGeometry(300, 32, 16),
+  new THREE.SphereGeometry(300, 24, 14),
   new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sk), side: THREE.BackSide, depthWrite: false })
 );
 sky.renderOrder = -1;
 scene.add(sky);
 
-const moon = new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), new THREE.MeshBasicMaterial({ color: 0xfff6dc }));
-moon.position.set(-90, 115, -130);
+const moon = new THREE.Mesh(new THREE.SphereGeometry(11, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffd7a8 }));
+moon.position.set(-90, 58, -135);
 scene.add(moon);
-const halo = new THREE.Mesh(new THREE.SphereGeometry(17, 24, 16), new THREE.MeshBasicMaterial({ color: 0xbfd0ff, transparent: true, opacity: 0.14, depthWrite: false }));
+const halo = new THREE.Mesh(new THREE.SphereGeometry(20, 20, 14), new THREE.MeshBasicMaterial({ color: 0xff9f6e, transparent: true, opacity: 0.18, depthWrite: false }));
 halo.position.copy(moon.position);
 scene.add(halo);
 
@@ -1277,6 +1532,8 @@ scene.add(halo);
 const frames = [];
 const picks = [];
 const textureLoader = new THREE.TextureLoader();
+const defaultArtworkTexture = textureLoader.load('/uploads/default-gallery-art.png');
+defaultArtworkTexture.encoding = THREE.sRGBEncoding;
 
 // Helper to draw clean rounded rectangles for badge cards
 function drawBadgeRoundedRect(ctx, x, y, width, height, radius) {
@@ -1295,96 +1552,7 @@ function drawBadgeRoundedRect(ctx, x, y, width, height, radius) {
 
 // Dynamic canvas texture generator for space frames
 function renderFrameCanvas(space) {
-  const w = 400, h = 300;
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  const g = c.getContext('2d');
-
-  if (space.status === 'occupied') {
-    const gr = g.createLinearGradient(0, 0, w, h);
-    gr.addColorStop(0, '#161a2d'); gr.addColorStop(1, '#0e1220');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-
-    // Bottom-left compact badge (no background shadow)
-    const ownerName = space.currentOwnerName || 'Collector';
-    const priceStr = fmt(space.currentPrice || 0);
-    const descText = (space.description || '').trim();
-
-    g.font = '800 16px "Plus Jakarta Sans", sans-serif';
-    const nameW = g.measureText(ownerName).width;
-    g.font = '700 14px "JetBrains Mono", monospace';
-    const priceW = g.measureText(priceStr).width;
-    let descW = 0;
-    if (descText) {
-      g.font = '500 11px "Plus Jakarta Sans", sans-serif';
-      descW = g.measureText(descText.slice(0, 30)).width;
-    }
-
-    const badgeW = Math.max(nameW, priceW, descW) + 24;
-    const badgeH = descText ? 62 : 46;
-    const badgeX = 14;
-    const badgeY = h - badgeH - 14;
-
-    g.fillStyle = 'rgba(8, 12, 22, 0.9)';
-    drawBadgeRoundedRect(g, badgeX, badgeY, badgeW, badgeH, 8);
-    g.fill();
-    g.strokeStyle = 'rgba(229, 190, 94, 0.45)';
-    g.lineWidth = 1.5;
-    g.stroke();
-
-    g.fillStyle = '#ffffff';
-    g.font = '800 16px "Plus Jakarta Sans", sans-serif';
-    g.textAlign = 'left';
-    g.fillText(ownerName, badgeX + 12, badgeY + 18);
-
-    g.fillStyle = '#e5be5e';
-    g.font = '700 14px "JetBrains Mono", monospace';
-    g.textAlign = 'left';
-    g.fillText(priceStr, badgeX + 12, badgeY + 36);
-
-    if (descText) {
-      g.fillStyle = 'rgba(255, 255, 255, 0.8)';
-      g.font = '500 11px "Plus Jakarta Sans", sans-serif';
-      g.textAlign = 'left';
-      g.fillText(descText.slice(0, 30), badgeX + 12, badgeY + 52);
-    }
-  } else {
-    // Unclaimed Available Frame Canvas (Clean, modern dark luxury aesthetic)
-    const gr = g.createLinearGradient(0, 0, w, h);
-    gr.addColorStop(0, '#0e1324'); gr.addColorStop(1, '#080a14');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-
-    // Subtle dashed frame inner line
-    g.strokeStyle = 'rgba(229, 190, 94, 0.45)';
-    g.lineWidth = 3;
-    g.setLineDash([10, 8]);
-    g.strokeRect(18, 18, w - 36, h - 36);
-    g.setLineDash([]);
-
-    // Gold Top Ribbon
-    g.fillStyle = '#e5be5e';
-    g.fillRect(18, 18, w - 36, 12);
-
-    // Space Number
-    g.fillStyle = '#ffffff';
-    g.font = '800 42px "Plus Jakarta Sans", sans-serif';
-    g.textAlign = 'center';
-    g.fillText('#' + space.number, w / 2, h / 2 - 12);
-
-    // Price
-    g.fillStyle = '#e5be5e';
-    g.font = '700 24px "JetBrains Mono", monospace';
-    g.fillText(space.currentPrice > 0 ? fmt(space.currentPrice) : 'Starting ₹25', w / 2, h / 2 + 28);
-
-    // Status
-    g.fillStyle = '#34d399';
-    g.font = '600 15px "Plus Jakarta Sans", sans-serif';
-    g.fillText('AVAILABLE FOR CLAIM', w / 2, h / 2 + 62);
-  }
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.encoding = THREE.sRGBEncoding;
-  return tex;
+  return defaultArtworkTexture;
 }
 
 // Build composite texture with image + bottom-left badge (Name, Price, optional Description)
@@ -1393,7 +1561,7 @@ function createOccupiedSpaceTexture(space, callback) {
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.onload = () => {
-    const w = 1024, h = 768; // 4:3 high-res canvas
+    const w = 900, h = 1600; // 9:16 portrait canvas
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     const g = c.getContext('2d');
@@ -1507,22 +1675,44 @@ function updateFrameVisual(f, spaceData) {
 
 // Generate the 400 3D Frame Meshes in Scene
 function buildGalleryFrames(spacesData) {
-  const w = 1.8, h = 1.35;
-  const frameGoldMat = std(0xd4a93c, 0.3, 0.85);
+  const w = 3.55, h = 7.4;
+  const wallStep = 4.55;
+  const frameGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+  const frameTrimMat = std(0x1b273e, 0.35, 0.72);
+  const plateGeo = new THREE.BoxGeometry(w + 0.32, h + 0.32, 0.24);
+  const borderGeo = new THREE.BoxGeometry(w + 0.5, h + 0.5, 0.14);
+  const planeGeo = new THREE.PlaneGeometry(w, h);
 
-  spacesData.forEach(s => {
+  [...spacesData].sort((a, b) => a.number - b.number).forEach(s => {
+    const floorSpaceNumber = Number(s.number) - 1;
+    const floorIndex = Math.floor(floorSpaceNumber / 100);
+    const floorSpace = floorSpaceNumber % 100;
+    const wall = GALLERY_WALLS[Math.floor(floorSpace / 25)];
+    const wallIndex = floorSpace % 25;
+    const along = (wallIndex - 12) * wallStep;
+    const y = floorIndex * STORY_HEIGHT + STORY_HEIGHT / 2;
     const g = new THREE.Group();
-    g.position.set(s.x, s.y, s.z);
-    g.rotation.y = s.ry;
+    if (wall === 'Front wall') g.position.set(along, y, -D / 2 + 0.1);
+    else if (wall === 'Back wall') g.position.set(along, y, D / 2 - 0.1);
+    else if (wall === 'Left wall') g.position.set(-W / 2 + 0.1, y, along);
+    else g.position.set(W / 2 - 0.1, y, along);
+    const rotation = wall === 'Front wall' ? 0 : wall === 'Back wall' ? Math.PI : wall === 'Left wall' ? Math.PI / 2 : -Math.PI / 2;
+    g.rotation.y = rotation;
+    s.floor = floorIndex + 1;
+    s.galleryWall = wall;
 
     // Outer border frame box (appears on hover / selection)
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, h + 0.2, 0.12), frameGoldMat.clone());
+    const plate = new THREE.Mesh(plateGeo, frameTrimMat);
+    plate.position.z = 0.02;
+    g.add(plate);
+
+    const b = new THREE.Mesh(borderGeo, frameGlowMat);
     b.position.z = 0.04;
     b.visible = false;
     g.add(b);
 
     // Inner Art Canvas Plane
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: renderFrameCanvas(s) }));
+    const p = new THREE.Mesh(planeGeo, new THREE.MeshBasicMaterial({ map: renderFrameCanvas(s) }));
     p.position.z = 0.14;
     p.userData.f = s;
     p.userData.border = b;
@@ -1530,7 +1720,7 @@ function buildGalleryFrames(spacesData) {
 
     scene.add(g);
     s.mesh = p;
-    s.slot = { x: s.x, y: s.y, z: s.z, ry: s.ry, wall: s.wall };
+    s.slot = { x: g.position.x, y: g.position.y, z: g.position.z, ry: rotation, wall, floor: s.floor };
     frames.push(s);
     picks.push(p);
 
@@ -1552,7 +1742,8 @@ const panel = $('panel');
 function showSpaceDetail(f) {
   selectedFrame = f;
   $('panel-space-num').textContent = `Space #${f.number}`;
-  $('panel-wall-pill').textContent = f.wall;
+  $('panel-wall-pill').textContent = `Floor ${f.floor} · ${f.galleryWall}`;
+  $('panel-grid-loc').textContent = `${frames.filter(space => space.floor === f.floor).length} Spaces`;
   $('panel-price-label').textContent = f.status === 'occupied' ? 'Current Price' : 'Starting Price';
   $('panel-price').textContent = f.status === 'occupied'
     ? fmt(f.currentPrice || 0)
@@ -1785,7 +1976,7 @@ $('file-input').onchange = e => {
   if (e.target.files && e.target.files[0]) handleSelectedImage(e.target.files[0]);
 };
 
-// Re-encode artwork to strip EXIF metadata and fit the 4:3 frame ratio.
+// Re-encode artwork to strip EXIF metadata and fit the 9:16 portrait frame.
 function createCleanImageFile(file) {
   if (!file.type.match(/image\/(jpeg|jpg|png|webp)/)) {
     return Promise.reject(new Error('Unsupported format. Please upload JPG, PNG or WebP.'));
@@ -1803,7 +1994,7 @@ function createCleanImageFile(file) {
       img.onload = () => {
         // Re-encode to clean canvas (removes all EXIF metadata naturally)
         const canvas = document.createElement('canvas');
-        canvas.width = 800; canvas.height = 600; // 4:3 ratio
+        canvas.width = 720; canvas.height = 1280; // 9:16 portrait ratio
         const ctx = canvas.getContext('2d');
 
         // Draw fitted image (cover)
@@ -1828,7 +2019,7 @@ async function handleSelectedImage(file) {
     currentCropFile = await createCleanImageFile(file);
     $('image-preview').src = URL.createObjectURL(currentCropFile);
     $('image-preview-box').style.display = 'block';
-    showToast('Image ready (EXIF stripped & fitted to 4:3)');
+    showToast('Image ready (EXIF stripped & fitted to 9:16 portrait)');
   } catch (err) {
     showToast(err.message, true);
   }
@@ -2087,7 +2278,7 @@ function renderAvailableCards() {
 
   // Wall filter
   if (currentWallFilter !== 'all') {
-    list = list.filter(f => f.wall === currentWallFilter);
+    list = list.filter(f => f.galleryWall === currentWallFilter);
   }
 
   // Status filter
@@ -2119,7 +2310,7 @@ function renderAvailableCards() {
         <span class="space-num">Space #${f.number}</span>
         <span class="status-pill ${isOcc ? 'occ' : 'avail'}">${isOcc ? 'Occupied' : 'Available'}</span>
       </div>
-      <div class="card-wall">${f.wall} · ${isOcc ? escapeHTML(f.currentOwnerName) : 'Unclaimed'}</div>
+      <div class="card-wall">Floor ${f.floor} · ${f.galleryWall} · ${isOcc ? escapeHTML(f.currentOwnerName) : 'Unclaimed'}</div>
       <div class="card-bot">
         <span class="card-price">${f.status === 'occupied' ? fmt(f.currentPrice || 0) : `${fmt(MIN_STARTING_PRICE)} minimum`}</span>
         <button class="view-btn">View in Room</button>
@@ -2219,39 +2410,338 @@ $('stats-btn').onclick = async () => {
 };
 
 // ==========================================
+// 3D ANIMATED HUMANS (GROUND, BALCONIES & BENCHES)
+// ==========================================
+const visitors = [];
+function buildGalleryVisitors() {
+  const skinTones = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
+  const outfitColors = [0x1e293b, 0x0f172a, 0x334155, 0xf8fafc, 0x1d4ed8, 0x7c2d12, 0x312e81, 0x475569, 0xbe123c, 0x0f766e];
+  const hairColors = [0x0f172a, 0x271911, 0x4a3520, 0x9a6b3b, 0xcbd5e1];
+
+  const headGeo = new THREE.SphereGeometry(0.16, 10, 10);
+  const hairGeo = new THREE.SphereGeometry(0.17, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58);
+  const torsoGeo = new THREE.BoxGeometry(0.42, 0.56, 0.22);
+  const armGeo = new THREE.BoxGeometry(0.12, 0.5, 0.12);
+  const legGeo = new THREE.BoxGeometry(0.14, 0.68, 0.15);
+  const packGeo = new THREE.BoxGeometry(0.28, 0.34, 0.14);
+
+  const skinMats = skinTones.map(c => std(c, 0.72, 0.05));
+  const outfitMats = outfitColors.map(c => std(c, 0.75, 0.08));
+  const pantsMats = [0x0f172a, 0x1e293b, 0x334155, 0x27272a, 0x475569].map(c => std(c, 0.82, 0.05));
+  const hairMats = hairColors.map(c => std(c, 0.85, 0.05));
+
+  function createHuman(seated = false) {
+    const g = new THREE.Group();
+    const skinM = skinMats[(Math.random() * skinMats.length) | 0];
+    const topM = outfitMats[(Math.random() * outfitMats.length) | 0];
+    const botM = pantsMats[(Math.random() * pantsMats.length) | 0];
+    const hM = hairMats[(Math.random() * hairMats.length) | 0];
+
+    const torso = new THREE.Mesh(torsoGeo, topM);
+    torso.position.y = seated ? 0.36 : 1.02;
+    g.add(torso);
+
+    const head = new THREE.Mesh(headGeo, skinM);
+    head.position.y = seated ? 0.82 : 1.48;
+    g.add(head);
+
+    const hair = new THREE.Mesh(hairGeo, hM);
+    hair.position.y = seated ? 0.84 : 1.5;
+    g.add(hair);
+
+    if (!seated && Math.random() < 0.25) {
+      const pack = new THREE.Mesh(packGeo, pantsMats[0]);
+      pack.position.set(0, 1.04, -0.17);
+      g.add(pack);
+    }
+
+    const leftArmPivot = new THREE.Group();
+    leftArmPivot.position.set(-0.28, seated ? 0.58 : 1.24, 0);
+    const lArm = new THREE.Mesh(armGeo, topM);
+    lArm.position.y = -0.22;
+    leftArmPivot.add(lArm);
+    g.add(leftArmPivot);
+
+    const rightArmPivot = new THREE.Group();
+    rightArmPivot.position.set(0.28, seated ? 0.58 : 1.24, 0);
+    const rArm = new THREE.Mesh(armGeo, topM);
+    rArm.position.y = -0.22;
+    rightArmPivot.add(rArm);
+    g.add(rightArmPivot);
+
+    const leftLegPivot = new THREE.Group();
+    leftLegPivot.position.set(-0.11, seated ? 0.12 : 0.72, 0);
+    const lLeg = new THREE.Mesh(legGeo, botM);
+    lLeg.position.y = -0.34;
+    leftLegPivot.add(lLeg);
+    g.add(leftLegPivot);
+
+    const rightLegPivot = new THREE.Group();
+    rightLegPivot.position.set(0.11, seated ? 0.12 : 0.72, 0);
+    const rLeg = new THREE.Mesh(legGeo, botM);
+    rLeg.position.y = -0.34;
+    rightLegPivot.add(rLeg);
+    g.add(rightLegPivot);
+
+    if (seated) {
+      leftLegPivot.rotation.x = -Math.PI / 2.2;
+      rightLegPivot.rotation.x = -Math.PI / 2.2;
+      leftArmPivot.rotation.x = -0.35;
+      rightArmPivot.rotation.x = -0.35;
+    }
+
+    const scale = 0.94 + Math.random() * 0.14;
+    g.scale.setScalar(scale);
+    scene.add(g);
+
+    return {
+      group: g,
+      head,
+      leftArmPivot,
+      rightArmPivot,
+      leftLegPivot,
+      rightLegPivot,
+      seated
+    };
+  }
+
+  // 1. Ground floor walking/traveling visitors (22)
+  const groundWaypoints = () => {
+    const r = 46;
+    const edge = (Math.random() * 4) | 0;
+    const along = (Math.random() - 0.5) * 84;
+    if (edge === 0) return { x: along, z: -r + Math.random() * 14 };
+    if (edge === 1) return { x: along, z: r - Math.random() * 14 };
+    if (edge === 2) return { x: -r + Math.random() * 14, z: along };
+    return { x: r - Math.random() * 14, z: along };
+  };
+
+  for (let i = 0; i < 22; i++) {
+    const h = createHuman(false);
+    const start = groundWaypoints();
+    const target = groundWaypoints();
+    h.group.position.set(start.x, 0, start.z);
+    visitors.push({
+      ...h,
+      mode: 'ground',
+      floorY: 0,
+      tx: target.x,
+      tz: target.z,
+      speed: 1.5 + Math.random() * 1.1,
+      pauseTimer: Math.random() * 2,
+      phase: Math.random() * Math.PI * 2,
+      nextWaypoint: groundWaypoints
+    });
+  }
+
+  // 2. Upper balcony visitors on Floors 2, 3, 4 (12 per floor = 36, each stays strictly on its balcony deck)
+  for (let level = 1; level < 4; level++) {
+    const fy = level * STORY_HEIGHT + 0.325;
+    const makeBalconyTarget = (side, lane) => {
+      const along = (Math.random() - 0.5) * 96;
+      if (side === 0) return { x: along, z: -D / 2 + lane };
+      if (side === 1) return { x: along, z: D / 2 - lane };
+      if (side === 2) return { x: -W / 2 + lane, z: along };
+      return { x: W / 2 - lane, z: along };
+    };
+
+    for (let i = 0; i < 12; i++) {
+      const side = i % 4;
+      const lane = 3.2 + Math.random() * 5.6;
+      const h = createHuman(false);
+      const start = makeBalconyTarget(side, lane);
+      const target = makeBalconyTarget(side, lane);
+      h.group.position.set(start.x, fy, start.z);
+      visitors.push({
+        ...h,
+        mode: 'balcony',
+        floorY: fy,
+        tx: target.x,
+        tz: target.z,
+        speed: 1.2 + Math.random() * 0.8,
+        pauseTimer: Math.random() * 3.5,
+        phase: Math.random() * Math.PI * 2,
+        nextWaypoint: () => makeBalconyTarget(side, lane)
+      });
+    }
+  }
+
+  // 3. Seated visitors on the 2 central circular lounge benches (8)
+  loungeBenches.forEach(b => {
+    for (let i = 0; i < 4; i++) {
+      const h = createHuman(true);
+      const angle = (i / 4) * Math.PI * 2 + Math.random() * 0.4;
+      const seatR = b.r - 1.25;
+      const sx = b.x + Math.cos(angle) * seatR;
+      const sz = b.z + Math.sin(angle) * seatR;
+      h.group.position.set(sx, 0.58, sz);
+      h.group.rotation.y = Math.atan2(Math.cos(angle), Math.sin(angle));
+      visitors.push({
+        ...h,
+        mode: 'seated',
+        floorY: 0.58,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+  });
+}
+
+function updateVisitors(dt, elapsed) {
+  for (const v of visitors) {
+    if (v.mode === 'seated') {
+      v.head.rotation.y = Math.sin(elapsed * 0.65 + v.phase) * 0.25;
+      continue;
+    }
+
+    if (v.pauseTimer > 0) {
+      v.pauseTimer -= dt;
+      v.leftLegPivot.rotation.x *= 0.85;
+      v.rightLegPivot.rotation.x *= 0.85;
+      v.leftArmPivot.rotation.x *= 0.85;
+      v.rightArmPivot.rotation.x *= 0.85;
+      v.head.rotation.y = Math.sin(elapsed * 0.9 + v.phase) * 0.22;
+      if (v.pauseTimer <= 0) {
+        const next = v.nextWaypoint();
+        v.tx = next.x;
+        v.tz = next.z;
+      }
+      continue;
+    }
+
+    const dx = v.tx - v.group.position.x;
+    const dz = v.tz - v.group.position.z;
+    const dist = Math.hypot(dx, dz);
+
+    if (dist < 0.8) {
+      v.pauseTimer = 1.6 + Math.random() * 3.0;
+      continue;
+    }
+
+    const vx = (dx / dist) * v.speed * dt;
+    const vz = (dz / dist) * v.speed * dt;
+    v.group.position.x += vx;
+    v.group.position.z += vz;
+
+    // Keep ground visitors outside the two circular lounge benches
+    if (v.mode === 'ground') {
+      for (const b of loungeBenches) {
+        const bx = v.group.position.x - b.x;
+        const bz = v.group.position.z - b.z;
+        const bd = Math.hypot(bx, bz);
+        const minR = b.r + 0.9;
+        if (bd < minR) {
+          v.group.position.x = b.x + (bx / (bd || 1)) * minR;
+          v.group.position.z = b.z + (bz / (bd || 1)) * minR;
+        }
+      }
+    }
+
+    // Smoothly face walking direction
+    const targetRot = Math.atan2(dx, dz);
+    let diff = targetRot - v.group.rotation.y;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    v.group.rotation.y += diff * Math.min(1, dt * 7);
+
+    // Walking limb swing
+    v.phase += dt * v.speed * 4.2;
+    const swing = Math.sin(v.phase) * 0.55;
+    v.leftLegPivot.rotation.x = swing;
+    v.rightLegPivot.rotation.x = -swing;
+    v.leftArmPivot.rotation.x = -swing * 0.7;
+    v.rightArmPivot.rotation.x = swing * 0.7;
+    v.group.position.y = v.floorY + Math.abs(Math.cos(v.phase)) * 0.035;
+  }
+}
+
+buildGalleryVisitors();
+
+// ==========================================
 // CONTROLS & FLIGHT ENGINE
 // ==========================================
-let yaw = 0, pitch = 0, locked = false, started = false, overview = false, touch = false;
-const keys = {}, pos = new THREE.Vector3(0, 1.65, 23), ray = new THREE.Raycaster(), stickV = { x: 0, y: 0 };
+let yaw = 0, pitch = 0.04, locked = false, started = false, overview = false, touch = false;
+const keys = {}, pos = new THREE.Vector3(0, 2.0, 24), ray = new THREE.Raycaster(), stickV = { x: 0, y: 0 };
 const tip = $('tip');
+
+function setActiveFloorPill(floorNum) {
+  document.querySelectorAll('.floor-pill-btn[data-floor]').forEach(btn => {
+    btn.classList.toggle('active', !overview && Number(btn.dataset.floor) === floorNum);
+  });
+  $('pill-aerial-btn').classList.toggle('active', overview);
+}
+
+window.flyToFloor = function(floorNum) {
+  if (overview) toggleOverview();
+  const f = Math.max(1, Math.min(4, Number(floorNum) || 1));
+  const ty = f === 1 ? 2.0 : (f - 1) * STORY_HEIGHT + 2.2;
+  const tz = f === 1 ? 24 : -D / 2 + 6.5;
+  const tyaw = f === 1 ? 0 : Math.PI;
+  const tpitch = f === 1 ? 0.04 : -0.12;
+
+  flyStart = { x: pos.x, y: pos.y, z: pos.z, yaw, pitch };
+  flyTarget = { x: 0, y: ty, z: tz, yaw: tyaw, pitch: tpitch, frame: null };
+  flyDuration = 0.75;
+  flyProgress = 0;
+  setActiveFloorPill(f);
+};
+
+document.querySelectorAll('.floor-pill-btn[data-floor]').forEach(btn => {
+  btn.onclick = (e) => {
+    e.stopPropagation();
+    flyToFloor(btn.dataset.floor);
+  };
+});
 
 function toggleOverview() {
   overview = !overview;
-  ceiling.visible = !overview;
-  strips.forEach(s => s.visible = !overview);
+  ceilingGroup.visible = !overview;
   $('ov-btn').classList.toggle('active', overview);
-  showToast(overview ? 'Aerial Overview Camera active' : 'Ground Navigation active');
+  $('pill-aerial-btn').classList.toggle('active', overview);
+  if (overview) {
+    document.querySelectorAll('.floor-pill-btn[data-floor]').forEach(b => b.classList.remove('active'));
+  } else {
+    const approxFloor = Math.min(4, Math.max(1, Math.floor(pos.y / STORY_HEIGHT) + 1));
+    setActiveFloorPill(approxFloor);
+  }
+  showToast(overview ? 'Aerial Overview Camera active' : 'Gallery Navigation active');
 }
 $('ov-btn').onclick = (e) => { e.stopPropagation(); toggleOverview(); };
+$('pill-aerial-btn').onclick = (e) => { e.stopPropagation(); toggleOverview(); };
+$('pill-stats-btn').onclick = (e) => { e.stopPropagation(); $('stats-btn').click(); };
+
+function tryPointerLock() {
+  if (touch || !renderer.domElement.requestPointerLock) return;
+  try {
+    const res = renderer.domElement.requestPointerLock();
+    if (res && typeof res.catch === 'function') res.catch(() => {});
+  } catch (e) {}
+}
 
 $('lock-btn').onclick = (e) => {
   e.stopPropagation();
-  if (!touch) renderer.domElement.requestPointerLock();
+  tryPointerLock();
 };
 
 function beginGallery() {
   started = true;
+  document.body.classList.add('gallery-active');
   $('start').style.display = 'none';
+  $('floor-nav-pill').style.display = 'flex';
+  if (touch || matchMedia('(pointer: coarse)').matches || innerWidth <= 768) {
+    $('hud').textContent = 'Drag left to move · drag right to look · tap frames';
+  }
   $('hud').style.display = 'block';
 }
-$('go').onclick = () => {
-  beginGallery();
-  if (!touch) renderer.domElement.requestPointerLock();
+$('door-enter').onclick = () => {
+  $('door-enter').disabled = true;
+  $('start').classList.add('opening');
+  tryPointerLock();
+  setTimeout(beginGallery, 1100);
 };
 
 addEventListener('touchstart', () => {
   touch = true;
-  $('hud').textContent = 'Drag left to move · drag right to look · tap frames to inspect';
+  $('hud').textContent = 'Drag left to move · drag right to look · tap frames';
   $('cross').style.display = 'none';
 }, { once: true, passive: true });
 
@@ -2288,8 +2778,8 @@ renderer.domElement.addEventListener('click', e => {
   if (touch) return;
   if (locked) {
     pick(0, 0);
-  } else if (!e.target.closest('#room-bar') && !e.target.closest('#cards-dock') && !e.target.closest('#panel') && !e.target.closest('.modal-overlay')) {
-    renderer.domElement.requestPointerLock();
+  } else if (!e.target.closest('#room-bar') && !e.target.closest('#cards-dock') && !e.target.closest('#panel') && !e.target.closest('#floor-nav-pill') && !e.target.closest('#quick-nav-pill') && !e.target.closest('.modal-overlay')) {
+    tryPointerLock();
   }
 });
 
@@ -2299,10 +2789,10 @@ const stick = $('stick');
 
 addEventListener('touchstart', e => {
   for (const t of e.changedTouches) {
-    if (!started || e.target.closest('#cards-dock') || e.target.closest('#room-bar') || e.target.closest('#panel') || e.target.closest('.modal-overlay')) return;
+    if (!started || e.target.closest('#cards-dock') || e.target.closest('#room-bar') || e.target.closest('#panel') || e.target.closest('#floor-nav-pill') || e.target.closest('#quick-nav-pill') || e.target.closest('.modal-overlay')) return;
     if (t.clientX < innerWidth * 0.4 && !tl) {
       tl = { id: t.identifier, x: t.clientX, y: t.clientY };
-      stick.style.display = 'block'; stick.style.left = t.clientX - 45 + 'px'; stick.style.top = t.clientY - 45 + 'px';
+      stick.style.display = 'block'; stick.style.left = t.clientX - 48 + 'px'; stick.style.top = t.clientY - 48 + 'px';
     } else if (!tr) {
       tr = { id: t.identifier, x: t.clientX, y: t.clientY, sx: t.clientX, sy: t.clientY, t: Date.now() };
     }
@@ -2329,7 +2819,7 @@ addEventListener('touchend', e => {
     if (tl && t.identifier === tl.id) {
       tl = null; stickV.x = stickV.y = 0; stick.style.display = 'none'; stick.firstElementChild.style.transform = '';
     } else if (tr && t.identifier === tr.id) {
-      if (Date.now() - tr.t < 250 && Math.hypot(t.clientX - tr.sx, t.clientY - tr.sy) < 10 && !e.target.closest('#panel') && !e.target.closest('#cards-dock') && !e.target.closest('#room-bar') && !e.target.closest('.modal-overlay')) {
+      if (Date.now() - tr.t < 250 && Math.hypot(t.clientX - tr.sx, t.clientY - tr.sy) < 10 && !e.target.closest('#panel') && !e.target.closest('#cards-dock') && !e.target.closest('#room-bar') && !e.target.closest('#floor-nav-pill') && !e.target.closest('#quick-nav-pill') && !e.target.closest('.modal-overlay')) {
         pick(t.clientX / innerWidth * 2 - 1, -(t.clientY / innerHeight) * 2 + 1);
       }
       tr = null;
@@ -2346,6 +2836,7 @@ let hov = null;
 function loop() {
   requestAnimationFrame(loop);
   const dt = Math.min(clock.getDelta(), 0.05);
+  updateVisitors(dt, clock.elapsedTime);
 
   if (flyTarget) {
     flyProgress += dt / flyDuration;
@@ -2362,10 +2853,12 @@ function loop() {
     pitch = flyStart.pitch + (flyTarget.pitch - flyStart.pitch) * ease;
 
     if (flyProgress >= 1) {
-      showSpaceDetail(flyTarget.frame);
-      if (hov) hov.userData.border.visible = false;
-      hov = flyTarget.frame.mesh;
-      hov.userData.border.visible = true;
+      if (flyTarget.frame) {
+        showSpaceDetail(flyTarget.frame);
+        if (hov) hov.userData.border.visible = false;
+        hov = flyTarget.frame.mesh;
+        hov.userData.border.visible = true;
+      }
       flyTarget = null;
     }
   } else if (started && !overview) {
@@ -2378,12 +2871,16 @@ function loop() {
     pos.x += (-sn * cp * fx + cs * sx) * sp;
     pos.z += (-cs * cp * fx - sn * sx) * sp;
     pos.y = Math.max(0.5, Math.min(H - 0.5, pos.y + (Math.sin(pitch) * fx + vy) * sp));
-    pos.x = Math.max(-25.1, Math.min(25.1, pos.x));
-    pos.z = Math.max(-25.1, Math.min(25.1, pos.z));
-    const dx = pos.x, dz = pos.z + 1, d = Math.hypot(dx, dz);
-    if (d < 1.5 && pos.y < 2.6) {
-      pos.x = dx / (d || 1) * 1.5;
-      pos.z = dz / (d || 1) * 1.5 - 1;
+    pos.x = Math.max(-W / 2 + 1.5, Math.min(W / 2 - 1.5, pos.x));
+    pos.z = Math.max(-D / 2 + 1.5, Math.min(D / 2 - 1.5, pos.z));
+    if (pos.y < 2.4) {
+      for (const b of loungeBenches) {
+        const dx = pos.x - b.x, dz = pos.z - b.z, d = Math.hypot(dx, dz), minR = b.r + 0.8;
+        if (d < minR) {
+          pos.x = b.x + dx / (d || 1) * minR;
+          pos.z = b.z + dz / (d || 1) * minR;
+        }
+      }
     }
   }
 
@@ -2411,11 +2908,10 @@ function loop() {
   }
 
   if (overview) {
-    ov.position.set(0, 58, 42);
+    ov.position.set(0, 130, 20);
     ov.lookAt(0, 1, 0);
   }
 
-  knot.rotation.y += dt * 0.4;
   renderer.render(scene, overview ? ov : cam);
 }
 
